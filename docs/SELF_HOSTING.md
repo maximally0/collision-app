@@ -38,7 +38,7 @@ When using Compose, `docker compose down` stops the service. To update, first ex
 
 ## How the image works
 
-- A pinned Node 24 build stage runs `npm ci`, prepares locally served models and workers, then compiles the application. A second pinned Alpine Nginx stage contains the resulting static files and license. Inspect [Dockerfile](../Dockerfile) and [.dockerignore](../.dockerignore).
+- A pinned Node 24 build stage runs `npm ci`, prepares locally served models and workers, then compiles the application. It sets `ONNXRUNTIME_NODE_INSTALL=skip` to avoid an optional server-side CUDA download. Browser inference still includes WASM and WebGPU support. A second pinned Alpine Nginx stage contains the resulting static files and license. Inspect [Dockerfile](../Dockerfile) and [.dockerignore](../.dockerignore).
 - The runtime uses the unprivileged `nginx` user on port 8080. The [Compose configuration](../compose.yaml) binds loopback only, drops Linux capabilities and places temporary files on a small memory-backed filesystem. No writable volume is required.
 - [Nginx](../docker/nginx.conf) disables access logging and serves app assets with explicit WASM, JavaScript, font and manifest MIME types. Fingerprinted resources have long cache lifetimes. Other files revalidate. Unknown routes return 404, including missing workers or models.
 - A health check requests `/app/` inside the container. Verify externally with `curl -fsSI http://localhost:8080/app/`. Use `docker compose logs collision` for startup problems. A healthy HTTP response alone does not exercise audio, model inference or a full reading session.

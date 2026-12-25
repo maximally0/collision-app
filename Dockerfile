@@ -3,7 +3,9 @@
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 WORKDIR /source
 COPY package.json package-lock.json ./
-RUN npm ci --no-fund --no-audit
+# Browser inference ships the WASM/WebGPU runtimes. Skip the optional Linux
+# Node CUDA accelerator download performed by the transitive package installer.
+RUN ONNXRUNTIME_NODE_INSTALL=skip npm ci --no-fund --no-audit
 COPY . .
 RUN npm run build
 
