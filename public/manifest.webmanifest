@@ -1,0 +1,74 @@
+{
+  "id": "/app/",
+  "name": "Collision Reader",
+  "short_name": "Collision",
+  "lang": "en",
+  "description": "Read, listen and focus in one local library.",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#fdfcf8",
+  "theme_color": "#fdfcf8",
+  "categories": [
+    "books",
+    "education",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/icons/192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/mask.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add to library",
+      "url": "/app/?add"
+    },
+    {
+      "name": "Continue reading",
+      "url": "/app/?continue"
+    }
+  ],
+  "share_target": {
+    "action": "/app/",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "file_handlers": [
+    {
+      "action": "/app/",
+      "accept": {
+        "application/pdf": [
+          ".pdf"
+        ],
+        "application/epub+zip": [
+          ".epub"
+        ],
+        "text/plain": [
+          ".txt",
+          ".md"
+        ],
+        "text/vtt": [
+          ".vtt"
+        ]
+      }
+    }
+  ]
+}

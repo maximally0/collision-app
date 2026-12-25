@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Collision Clipper",
+  "version": "1.0.0",
+  "description": "Save a readable article or selection from this tab for Collision. Works locally, even on sites that block URL imports.",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "Clip for Collision",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" }
+  },
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; object-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

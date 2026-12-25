@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>Collision import test host</title></head>
+  <body>
+    <input type="file" id="file" aria-label="Source">
+    <input type="file" id="sidecar" aria-label="Captions">
+    <script type="module">
+      import * as ingest from '../../src/ingest/index'
+      import { prepare } from '../../src/core/document'
+      globalThis.ingest = ingest
+      globalThis.prepare = prepare
+    </script>
+  </body>
+</html>

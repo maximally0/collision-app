@@ -1,0 +1,30 @@
+# Send only the sources required by the web build. Keep local libraries,
+# credentials, test data, downloaded models and tooling out of the context.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!index.html
+!app/
+!app/**
+!public/
+!public/**
+!scripts/
+!scripts/**
+!src/
+!src/**
+!extensions/
+!extensions/clipper/
+!extensions/clipper/**
+!docker/
+!docker/nginx.conf
+!LICENSE
+public/ingest/
+public/speech/
+public/ort/
+public/downloads/collision-clipper.zip
+**/.env*
+**/node_modules/
+**/.cache/
+**/__pycache__/

@@ -1,0 +1,60 @@
+{
+  "name": "collision-reader",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Collision · read, listen and focus at your own pace",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "repository": "github:maximally0/collision-app",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "assets": "node scripts/icons.mjs && node scripts/prepare-ingest.mjs && node scripts/prepare-speech.mjs && node scripts/prepare-clipper.mjs",
+    "models:asr": "node scripts/prepare-asr.mjs",
+    "check": "tsc --noEmit",
+    "build": "npm run assets && npm run models:asr && npm run compile",
+    "compile": "npm run check && vite build && node scripts/offline.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "overrides": {
+    "onnxruntime-web": "1.31.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "6.0.0",
+    "@fontsource-variable/manrope": "6.0.0",
+    "@fontsource-variable/newsreader": "6.0.0",
+    "@huggingface/transformers": "4.3.2",
+    "@mozilla/readability": "0.6.0",
+    "@spelling-creator/spellophone": "0.2.1",
+    "@tesseract.js-data/eng": "1.0.0",
+    "fflate": "0.8.4",
+    "franc-min": "6.2.0",
+    "idb": "8.0.4",
+    "lucide-react": "1.96.0",
+    "marked": "18.4.4",
+    "mediabunny": "1.66.8",
+    "onnxruntime-web": "1.31.1",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tesseract.js": "7.0.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "fake-indexeddb": "6.2.9",
+    "sharp": "0.35.6",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

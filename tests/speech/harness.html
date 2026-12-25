@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>Collision narration verification</title></head>
+  <body>
+    <button>Enable playback</button>
+    <output></output>
+    <script type="module">
+      import * as speech from '../../src/speech/index'
+      import { sample } from '../../src/content/sample'
+      import { prepare, atTime } from '../../src/core/document'
+      window.harness = { speech, sample: prepare(sample), prepare, atTime }
+    </script>
+  </body>
+</html>

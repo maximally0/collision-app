@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Collision Clipper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icon48.png" width="24" height="24" alt="">
+    <strong>Collision</strong>
+    <span>Clipper</span>
+  </header>
+  <main>
+    <div id="states" role="status">Finding the article…</div>
+    <section id="preview" hidden>
+      <div id="scope" hidden role="group" aria-label="Choose text">
+        <button id="article" aria-pressed="true">Article</button>
+        <button id="selection" aria-pressed="false">Selection</button>
+      </div>
+      <p id="source"></p>
+      <h1 id="title" dir="auto"></h1>
+      <p id="excerpt" dir="auto"></p>
+      <div id="details">
+        <span id="count"></span>
+        <label id="include"><input type="checkbox" id="link"> Include source link</label>
+      </div>
+      <div id="actions">
+        <button type="button" id="save">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          Save article
+        </button>
+        <button type="button" id="copy">Copy text</button>
+      </div>
+      <p id="result" role="status">Open the saved HTML file in Collision or paste the copied text.</p>
+    </section>
+  </main>
+  <footer>
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>
+    Processed on this device
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>

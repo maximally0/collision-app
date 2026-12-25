@@ -1,0 +1,18 @@
+.drop-zone{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:216px;border:1.5px dashed var(--strong-line);background:var(--canvas);border-radius:14px;gap:10px;padding:25px}
+.drop-zone:hover,.drop-zone.over{border-color:var(--brand);background:var(--soft)}
+.drop-zone>span{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:var(--peach);color:var(--rust);margin-bottom:6px}
+.drop-zone svg{height:24px;width:24px}
+.drop-zone b{font-size:17px;letter-spacing:-.025em}
+.drop-zone small{font-size:13px;line-height:1.5;color:var(--sub);max-width:330px}
+.import-end,.picked-file,.import-end>span{display:flex;align-items:center;gap:8px}
+.import-end{justify-content:space-between;border-top:1px solid var(--line);padding-top:16px;margin-top:3px}
+.import-end svg{width:17px;height:17px}
+.picked-file{padding:12px 15px;border-radius:12px;border:1px solid var(--line)}
+.picked-file>span{font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.picked-file>svg{color:var(--rust);width:21px}
+.picked-file small{display:block;color:var(--sub)}
+.import-modal progress{width:100%;accent-color:var(--brand)}
+.import-modal input[type=file]{font-size:13px;max-width:100%}
+.import-modal input[type=file]::file-selector-button{padding:8px 13px;border-radius:10px;margin-right:12px;background:var(--soft);border:1px solid var(--line);cursor:pointer;color:var(--ink)}
+.drop-overlay{position:fixed;inset:8px;background:var(--panel);border:2px dashed var(--brand);border-radius:19px;display:grid;place-items:center;font-size:26px;font-family:var(--serif);z-index:99;pointer-events:none;opacity:.97}
+@media(max-width:420px){.import-modal .segments button svg{display:none}.import-end .help{font-size:12px}}

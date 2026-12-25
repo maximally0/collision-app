@@ -1,0 +1,46 @@
+{
+  "name": "collision",
+  "productName": "Collision",
+  "private": true,
+  "description": "Read, listen and focus at your own pace",
+  "version": "1.0.0",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/maximally0/collision-app",
+  "repository": "github:maximally0/collision-app",
+  "author": {
+    "name": "Collision contributors",
+    "email": "maximally0@users.noreply.github.com"
+  },
+  "main": "main.cjs",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "icons": "node tools/icons.mjs",
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "pack": "npm run icons && electron-builder --config builder.cjs --publish never",
+    "smoke": "node tools/smoke.mjs",
+    "test:picker": "node tools/check-picker.mjs",
+    "test:reader": "node tools/check-picker.mjs --play",
+    "test:payload": "node tools/check-payload.mjs",
+    "verify": "node tools/verify.mjs"
+  },
+  "devDependencies": {
+    "@electron/asar": "3.4.1",
+    "@electron/fuses": "1.8.0",
+    "@resvg/resvg-js": "2.6.2",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch": "11.0.23",
+      "semver": "7.8.6"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.23"
+    },
+    "tar": "8.2.1"
+  }
+}

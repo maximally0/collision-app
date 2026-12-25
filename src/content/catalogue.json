@@ -1,0 +1,34 @@
+[
+  {
+    "id": "11",
+    "title": "Alice’s Adventures in Wonderland",
+    "author": "Lewis Carroll",
+    "words": 26309,
+    "chapters": 12,
+    "excerpt": "Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her…"
+  },
+  {
+    "id": "35",
+    "title": "The Time Machine",
+    "author": "H. G. Wells",
+    "words": 32310,
+    "chapters": 17,
+    "excerpt": "The Time Traveller (for so it will be convenient to speak of him) was expounding a recondite matter to us. His grey eyes shone and twinkled, and his…"
+  },
+  {
+    "id": "289",
+    "title": "The Wind in the Willows",
+    "author": "Kenneth Grahame",
+    "words": 58290,
+    "chapters": 12,
+    "excerpt": "The Mole had been working very hard all the morning, spring-cleaning his little home. First with brooms, then with dusters; then on ladders and steps and…"
+  },
+  {
+    "id": "1661",
+    "title": "The Adventures of Sherlock Holmes",
+    "author": "Arthur Conan Doyle",
+    "words": 104347,
+    "chapters": 12,
+    "excerpt": "To Sherlock Holmes she is always the woman. I have seldom heard him mention her under any other name. In his eyes she eclipses and predominates the whole…"
+  }
+]

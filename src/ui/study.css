@@ -1,0 +1,9 @@
+.study-query{display:flex;gap:8px}
+.study-query button{padding:10px 13px}
+.extract,.recall-prompt{font:430 20px/1.5 var(--serif);text-align:left;overflow-wrap:anywhere}
+.extract{border-bottom:1px solid var(--line);padding-bottom:17px}
+.extract span{display:flex;align-items:center;gap:8px;font:600 12px var(--sans);color:var(--sub);margin-bottom:7px}
+.extract span svg{height:14px;width:14px}
+.extract:hover span{color:var(--rust)}
+.recall-prompt{font-size:21px;background:var(--soft);padding:20px 19px 15px;border-radius:12px}
+.assistant-output{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.62}
