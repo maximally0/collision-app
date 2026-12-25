@@ -14,6 +14,7 @@ export interface WordBoundary {
 
 export interface Cue extends WordBoundary {
   words?: WordBoundary[]
+  speaker?: string
   timing: 'word' | 'recognition' | 'caption' | 'transcript'
 }
 

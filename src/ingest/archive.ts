@@ -131,11 +131,24 @@ function attr(el: Element | undefined, name: string) {
 }
 
 function runText(paragraph: Element) {
+  for (let parent = paragraph.parentElement; parent; parent = parent.parentElement) {
+    if (['del', 'moveFrom', 'Fallback'].includes(parent.localName)) return ''
+  }
   let value = ''
-  for (const node of paragraph.getElementsByTagName('*')) {
+  const stack = Array.from(paragraph.children).reverse()
+  while (stack.length) {
+    const node = stack.pop()!
+    // Avoid deleted revisions, hidden runs, formatting metadata and nested
+    // paragraphs. Text-box paragraphs are visited once in document order.
+    if (['p', 'pPr', 'rPr', 'del', 'moveFrom', 'Fallback', 'instrText', 'delText'].includes(node.localName)) continue
+    if (node.localName === 'r') {
+      const hidden = element(node, 'vanish')
+      if (hidden && !/^(?:false|0|off)$/i.test(attr(hidden, 'val'))) continue
+    }
     if (node.localName === 't') value += node.textContent || ''
     else if (node.localName === 'tab' || node.localName === 'br' || node.localName === 'cr') value += ' '
     else if (node.localName === 'noBreakHyphen') value += '‑'
+    else for (let child = node.lastElementChild; child; child = child.previousElementSibling) stack.push(child)
   }
   return clean(value)
 }

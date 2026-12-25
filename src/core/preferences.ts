@@ -1,4 +1,4 @@
-import { defaultVoice } from '../speech/voices'
+import { defaultVoice, voices } from '../speech/voices'
 import type { Pace } from './rsvp'
 import {clamp} from './rsvp'
 export const sceneNames=['Off','Brown noise','Pink noise','White noise','Rain','Ocean','Forest','Fireplace','Low tide'] as const
@@ -50,8 +50,13 @@ export function safeSettings(p:Partial<Settings>):Settings {
   if(!['page','focus','listen','split'].includes(clean.view))clean.view='page'
   if(!['single','pair','phrase'].includes(clean.group))clean.group='single'
   if(!sceneNames.includes(clean.ambient))clean.ambient='Off'
-  if(!Array.isArray(clean.starred))clean.starred=[]
-  if(clean.voice==='elevenlabs')clean.voice=defaults.voice
+  clean.starred=Array.isArray(clean.starred)?clean.starred.filter(s=>typeof s==='string'):[]
+  clean.dictionary=Object.fromEntries(Object.entries(clean.dictionary??{}).filter(([word,value])=>word.length<=128&&typeof value==='string'&&value.length<=256))
+  clean.weight=clamp(clean.weight,300,800);clean.focusSize=clamp(clean.focusSize,32,160)
+  clean.leading=clamp(clean.leading,1.2,2.6);clean.tracking=clamp(clean.tracking,-.02,.12)
+  clean.punctuation=clamp(clean.punctuation,0,2);clean.pitch=clamp(clean.pitch,-4,4)
+  clean.fontSize=clamp(clean.fontSize,15,44)
+  if(!voices.some(v=>!v.cloud&&v.id===clean.voice))clean.voice=defaults.voice
   for(const k of ['customPaper','customInk','color'] as const)if(!/^#[a-f\d]{6}$/i.test(clean[k]))clean[k]=defaults[k]
   for(const k of ['beatGain','ambienceGain','narrationGain'] as const)clean[k]=clamp(clean[k],0,1)
   clean.wpm=clamp(clean.wpm,50,1500);clean.rate=clamp(clean.rate,.5,3)

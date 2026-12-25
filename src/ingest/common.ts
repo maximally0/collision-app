@@ -22,6 +22,21 @@ export function checkLength(length: number, limit: number) {
   if (length > limit) throw new Error('This source is too large. Split it into files of ' + Math.floor(limit / MiB) + ' MB or less.')
 }
 
+/** Check before splitting so a small file made of separators cannot allocate
+ * millions of empty strings in the main thread. */
+export function checkLines(text: string) {
+  checkLength(text.length, TEXT_LIMIT)
+  const limit = 400_000
+  if (text.length < limit) return
+  let count = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    if (c === 10 || c === 12 || (c === 13 && text.charCodeAt(i + 1) !== 10) || c === 0x2028 || c === 0x2029) {
+      if (++count >= limit) throw new Error('This document has too many lines. Split it into smaller parts.')
+    }
+  }
+}
+
 export function clean(value: string | null | undefined): string {
   // Preserve joiners and marks used in Arabic and Indic languages.
   return (value || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u00ad\u200b\ufeff]/g, '')

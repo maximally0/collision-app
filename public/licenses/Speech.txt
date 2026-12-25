@@ -49,9 +49,10 @@ Spellophone and eSpeak NG
   The build copies the core data and only the selected dictionaries.
 
 ONNX Runtime
-  Copyright (c) Microsoft Corporation. All rights reserved.
-  MIT, see /third-party-licenses.md in the built application.
+  Copyright (c) Microsoft Corporation.
+  MIT, see /licenses/ONNXRuntime-MIT.txt.
   https://github.com/microsoft/onnxruntime
+  https://github.com/microsoft/onnxruntime/blob/main/LICENSE
 
 Third-party names identify the software and source assets. No endorsement
 by the above authors or organizations is implied.

@@ -1,0 +1,129 @@
+{
+  "browser": "159.0.8154.113",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+  "config": {
+    "isolated": true,
+    "cores": 12,
+    "webgpu": true,
+    "wasm": true
+  },
+  "gpuRequested": true,
+  "runs": [
+    {
+      "tag": "instant",
+      "voice": "instant-en",
+      "language": "en",
+      "generated": "generated",
+      "source": "espeak",
+      "ms": 184,
+      "audioSeconds": 1.909,
+      "rtf": 0.0963,
+      "cacheHitMs": 3,
+      "words": 6,
+      "nativeMarks": 6,
+      "peak": 0.745
+    },
+    {
+      "tag": "cold",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 3890,
+      "audioSeconds": 3.1996,
+      "rtf": 1.2158,
+      "cacheHitMs": 2,
+      "words": 12,
+      "nativeMarks": 12,
+      "peak": 0.642
+    },
+    {
+      "tag": "warm",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 577,
+      "audioSeconds": 3.023,
+      "rtf": 0.1908,
+      "cacheHitMs": 2,
+      "words": 9,
+      "nativeMarks": 9,
+      "peak": 0.587
+    },
+    {
+      "tag": "offline",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 561,
+      "audioSeconds": 2.4593,
+      "rtf": 0.2279,
+      "cacheHitMs": 2,
+      "words": 8,
+      "nativeMarks": 8,
+      "peak": 0.693
+    },
+    {
+      "tag": "transpose",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 404,
+      "audioSeconds": 1.362,
+      "rtf": 0.2966,
+      "cacheHitMs": 2,
+      "words": 6,
+      "nativeMarks": 6,
+      "peak": 0.636
+    }
+  ],
+  "offlineLaunch": {
+    "online": false,
+    "shellFiles": 82,
+    "saved": true
+  },
+  "previews": {
+    "count": 30,
+    "seconds": 103.09041666666667,
+    "pitchSeconds": 2.398416666666667
+  },
+  "bundled": {
+    "source": "bundled",
+    "durationErrorMs": 0.0003333333342681044,
+    "maxSeekErrorMs": 0.000666666666759852,
+    "words": 32,
+    "observedTransitions": 31,
+    "medianClockLagMs": 4.085555555555231,
+    "p95ClockLagMs": 10.60481481481585,
+    "maxClockLagMs": 13.545925925926541
+  },
+  "lifecycle": {
+    "aborted": "AbortError",
+    "exportBytes": 1151508,
+    "exportSeconds": 23.988833333333332,
+    "chapterSeconds": 45.233375,
+    "before": 7,
+    "after": 5
+  },
+  "runtimes": [
+    "/speech/phonemes/espeak-ng.wasm",
+    "/ort/ort-wasm-simd-threaded.asyncify.wasm.json",
+    "/ort/ort-wasm-simd-threaded.wasm.json",
+    "/ort/ort-wasm-simd-threaded.wasm.4b884c203b0fa48d-0.bin",
+    "/ort/ort-wasm-simd-threaded.wasm.4b884c203b0fa48d-1.bin",
+    "/ort/ort-wasm-simd-threaded.mjs"
+  ],
+  "warnings": [],
+  "timingTarget": {
+    "observed": 31,
+    "expected": 31,
+    "misses": []
+  }
+}

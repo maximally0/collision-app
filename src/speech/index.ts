@@ -54,18 +54,26 @@ interface Task {
   promise: Promise<Narration>
 }
 const active = new Map<string, Task>()
-let deletionEpoch = 0
 
 function documentScope(documentId: string) {
   return digest(new TextEncoder().encode('collision/speech/document/' + documentId).buffer)
 }
 
-async function resolveSpeech(key: string, scope: string | undefined, words: string[], options: SpeechOptions & { signal: AbortSignal; onProgress: Progress }) {
+function identity(words: string[], options: SpeechOptions, scope?: string) {
+  const providerVoice = findVoice(options.voice).cloud ? options.cloudVoiceId?.trim() || fallbackCloudVoice : ''
+  return JSON.stringify(['narration-2', scope ?? options.documentId, options.voice, pitchOf(options), providerVoice, words])
+}
+
+async function resolveSpeech(words: string[], options: SpeechOptions & { signal: AbortSignal; onProgress: Progress }) {
   const { signal, onProgress, voice } = options
   const bundledClip = await sampleClip(words, options).catch(() => undefined)
   signal.throwIfAborted()
   if (bundledClip) return bundledClip
+  let scope: string | undefined, key: string | undefined
   if (globalThis.crypto?.subtle) {
+    if (options.documentId) scope = await documentScope(options.documentId)
+    key = await digest(new TextEncoder().encode(identity(words, options, scope)).buffer)
+    signal.throwIfAborted()
     const saved = await readClip(key).catch(() => undefined)
     signal.throwIfAborted()
     if (saved?.blob?.size && saved.marks.length === words.length) return saved
@@ -77,7 +85,7 @@ async function resolveSpeech(key: string, scope: string | undefined, words: stri
   if (clip.marks.length !== words.length || !clip.blob.size || !(clip.duration > 0)) {
     throw new Error('This passage did not return a complete narration.')
   }
-  if (globalThis.crypto?.subtle) {
+  if (key) {
     await saveClip(key, voice, clip, scope).catch(() => onProgress('Narration ready. Offline cache unavailable.'))
   }
   signal.throwIfAborted()
@@ -99,12 +107,10 @@ export async function synthesize(input: readonly SpeechWord[], options: SpeechOp
   if (words.length > 512 || words.join(' ').length > 8192) {
     throw new Error('This passage is too long for one clip. Use chapter export to generate it in sections.')
   }
-  const epoch = deletionEpoch
-  const scope = options.documentId && globalThis.crypto?.subtle ? await documentScope(options.documentId) : undefined
-  const identity = JSON.stringify(['narration-2', scope ?? options.documentId, voice.id, pitchOf(options), voice.cloud ? options.cloudVoiceId?.trim() || fallbackCloudVoice : '', words])
-  const key = globalThis.crypto?.subtle ? await digest(new TextEncoder().encode(identity).buffer) : identity
-  if (epoch !== deletionEpoch) throw new DOMException('Narration cache changed', 'AbortError')
-  options.signal?.throwIfAborted()
+  // Register before the first asynchronous digest. Deleting one book can
+  // cancel its own in-flight work without interrupting a concurrent book.
+  // The in-memory key lives only while the request has an active task.
+  const key = identity(words, options)
   let task = active.get(key)
   if (!task || task.controller.signal.aborted) {
     const controller = new AbortController()
@@ -113,7 +119,7 @@ export async function synthesize(input: readonly SpeechWord[], options: SpeechOp
       ...options, signal: controller.signal,
       onProgress: (message: string) => { for (const notify of clients) notify(message) },
     }
-    const promise = resolveSpeech(key, scope, words, sharedOptions).finally(() => {
+    const promise = resolveSpeech(words, sharedOptions).finally(() => {
       if (active.get(key)?.controller === controller) active.delete(key)
     })
     task = { controller, clients, promise, documentId: options.documentId, voice: options.voice }
@@ -162,7 +168,6 @@ export async function previewVoice(id: string, options: Partial<SpeechOptions> =
 }
 
 async function cancelTasks(matches: (task: Task) => boolean) {
-  deletionEpoch++
   const canceled = [...active.values()].filter(matches)
   for (const task of canceled) task.controller.abort()
   // Wait for writes that may already be inside their IndexedDB transaction.

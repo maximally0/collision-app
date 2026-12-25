@@ -7,6 +7,7 @@ import { publicURL } from '../../src/ingest/links'
 import { linesFromRuns, pageChapters, readingOrder, scanLines, type TextRun } from '../../src/ingest/pdf-layout'
 import { audible, windowedAudio } from '../../src/ingest/audio-windows'
 import { recognizeWindow, type RecognizedWord } from '../../src/ingest/recognition-quality'
+import { checkPack } from '../../src/ingest/recognition-pack'
 
 describe('reading layer', () => {
   it('preserves source text and removes discretionary breaks', async () => {
@@ -66,6 +67,14 @@ describe('reading layer', () => {
     expect(isSubtitleFile(new File([], 'Words.SRT'))).toBe(true)
     expect(isSubtitleFile(new File([], 'Words.sbv'))).toBe(true)
   })
+  it('limits pathological line and cue counts and rejects remote playlists before decoding', async () => {
+    expect(() => importText('Hi' + '\n'.repeat(400_001))).toThrow(/too many lines/)
+    expect(() => parseCaptions('00:00.000 --> 00:03.000\n' + 'abc'.repeat(12_000))).toThrow(/caption is unusually long/)
+    const list = new File(['#EXTM3U\n#EXTINF:15\nhttps://unrequested.example/a.mp3'], 'recording.mp3', { type: 'audio/mpeg' })
+    await expect(importFile(list, { allowModelDownload: true })).rejects.toThrow(/Playlists/)
+    const asx = new File(['  <ASX version="3.0"><ENTRY /></ASX>'], 'recording.mp4')
+    await expect(importFile(asx)).rejects.toThrow(/Playlists/)
+  })
 })
 
 describe('authorized transcript and caption timing', () => {
@@ -105,6 +114,20 @@ describe('authorized transcript and caption timing', () => {
     expect(doc.format).toBe('YouTube')
     expect(doc.source).toBe(file)
     expect(doc.media).toBeUndefined()
+  })
+  it('supports podcast JSON with exact, line and start-only boundaries and avoids speaking the bylines', async () => {
+    const file = new File([JSON.stringify({ version: '1.0.0', segments: [
+      { startTime: 1.25, endTime: 1.8, speaker: 'Rae', body: 'Welcome.' },
+      { startTime: 2.1, endTime: 3.65, speaker: 'Lee', body: 'Good morning.' },
+      { startTime: 4.2, speaker: 'Lee', body: 'Shall we begin?' },
+      { startTime: -2, endTime: 4, body: 'Ignore invalid timestamps' },
+    ] })], 'shore.transcript.json')
+    const doc = await importFile(file)
+    expect(doc.chapters[0]?.paragraphs).toEqual(['Welcome.', 'Good morning. Shall we begin?'])
+    expect(doc.cues?.map(c => c.timing)).toEqual(['word', 'caption', 'transcript'])
+    expect(prepare(doc).sourceMarks?.[0]).toMatchObject({ start: 1.25, end: 1.8, confidence: 1 })
+    expect(doc.cues?.[1]?.speaker).toBe('Lee')
+    expect(doc.source).toBe(file)
   })
   it('skips backward and invalid cues and bounds interpolation', () => {
     expect(parseCaptions('00:05.000 --> 00:03.000\ninverted\n\n00:78.000 --> 01:09.000\nbad')).toEqual([])
@@ -186,6 +209,21 @@ describe('PDF reading order, page margins and line joins', () => {
 })
 
 describe('streaming recognition windows', () => {
+  it('requires a complete local recognition pack with bounded hash-named parts', () => {
+    const paths = ['config.json', 'generation_config.json', 'preprocessor_config.json', 'tokenizer.json', 'tokenizer_config.json',
+      'onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_merged_quantized.onnx']
+    const hash = 'a'.repeat(64)
+    const files = Object.fromEntries(paths.map(name => [name, { bytes: 1, sha256: hash, parts: [hash + '-0.bin'] }]))
+    const pack: Parameters<typeof checkPack>[0] = {
+      model: 'whisper-base', version: 1, revision: 'f'.repeat(40), bytes: 7, partSize: 8 * 1024 * 1024, files,
+    }
+    expect(() => checkPack(pack)).not.toThrow()
+    expect(() => checkPack({ ...pack, bytes: 6 })).toThrow(/incomplete/)
+    files['tokenizer.json']!.parts[0] = 'https://unrequested.example/model.bin'
+    expect(() => checkPack(pack)).toThrow(/incomplete/)
+    files['tokenizer.json']!.parts[0] = hash + '-1.bin'
+    expect(() => checkPack(pack)).toThrow(/incomplete/)
+  })
   const speech = new Float32Array(8 * 16_000).fill(0.1)
   const loop: RecognizedWord[] = Array.from({ length: 24 }, () => ({ text: 'word', timestamp: [0.1, 0.1] }))
   it('retries implausible onsets once and restores absolute offsets in the window', async () => {

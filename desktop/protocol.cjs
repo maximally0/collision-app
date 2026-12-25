@@ -92,8 +92,11 @@ function byteRange(value, bytes) {
 }
 
 function makeHandler(root) {
-  const canonical = fs.realpathSync(root)
+  // Resolve both paths with the same native API. Windows short (8.3) temp
+  // directories can differ from the long form returned by async realpath.
+  const base = fs.promises.realpath(root)
   return async function respond(request) {
+    const canonical = await base
     const file = resolveAsset(canonical, request.url)
     if (!file) return new Response(null, { status: 404 })
     if (!['GET', 'HEAD'].includes(request.method)) {

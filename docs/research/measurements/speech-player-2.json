@@ -1,0 +1,453 @@
+{
+  "browser": "159.0.8154.113",
+  "externalRequests": 0,
+  "results": {
+    "cursor": {
+      "checks": [
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 1,
+          "actual": 1,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 18,
+          "actual": 18,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 7,
+          "actual": 7,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 3,
+          "actual": 3,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 15,
+          "actual": 15,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 5,
+          "actual": 5,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 2,
+          "actual": 2,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 30,
+          "actual": 30,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_msa",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 1,
+          "actual": 1,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 18,
+          "actual": 18,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 7,
+          "actual": 7,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 3,
+          "actual": 3,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 15,
+          "actual": 15,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 5,
+          "actual": 5,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 2,
+          "actual": 2,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 30,
+          "actual": 30,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "af_heart",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 1,
+          "actual": 1,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 18,
+          "actual": 18,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 7,
+          "actual": 7,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 3,
+          "actual": 3,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 15,
+          "actual": 15,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 5,
+          "actual": 5,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 2,
+          "actual": 2,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 30,
+          "actual": 30,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "bf_emma",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000333
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 1,
+          "actual": 1,
+          "startErrorMs": -0.000333
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 18,
+          "actual": 18,
+          "startErrorMs": -0.000333
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 7,
+          "actual": 7,
+          "startErrorMs": 10.595667
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 3,
+          "actual": 3,
+          "startErrorMs": 5.535667
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 15,
+          "actual": 15,
+          "startErrorMs": -0.000333
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 5,
+          "actual": 5,
+          "startErrorMs": 7.940667
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 2,
+          "actual": 2,
+          "startErrorMs": 5.043667
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 30,
+          "actual": 30,
+          "startErrorMs": 6.095667
+        },
+        {
+          "kind": "seek",
+          "voice": "am_michael",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000333
+        },
+        {
+          "kind": "live-switch",
+          "voice": "af_msa",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "live-switch",
+          "voice": "af_heart",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": 11.431333
+        },
+        {
+          "kind": "live-switch",
+          "voice": "bf_emma",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000667
+        },
+        {
+          "kind": "live-switch",
+          "voice": "am_michael",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000333
+        },
+        {
+          "kind": "live-switch",
+          "voice": "af_msa",
+          "target": 4,
+          "actual": 4,
+          "startErrorMs": -0.000667
+        }
+      ],
+      "pausedDriftMs": 0,
+      "resumeDeltaMs": 0,
+      "silent": 7
+    },
+    "providerIds": [
+      "first-voice",
+      "second-voice"
+    ],
+    "providerCursor": [
+      2,
+      2
+    ],
+    "prefetch": {
+      "requests": [
+        {
+          "chapter": 0,
+          "aborted": true
+        },
+        {
+          "chapter": 1,
+          "aborted": true
+        },
+        {
+          "chapter": 3,
+          "aborted": false
+        }
+      ],
+      "index": 16
+    },
+    "buffering": {
+      "stalled": {
+        "elapsedMs": 0,
+        "mediaPaused": true,
+        "audioEnabled": false
+      },
+      "resumed": true
+    },
+    "recording": [
+      3,
+      3,
+      3
+    ],
+    "unusualTokens": [
+      {
+        "language": "es",
+        "line": "Sofía pagó 3,25 euros.",
+        "duration": 2.596791666666667,
+        "words": 4,
+        "native": 4
+      },
+      {
+        "language": "fr",
+        "line": "François arrive à 10:30.",
+        "duration": 1.8845416666666666,
+        "words": 4,
+        "native": 4
+      },
+      {
+        "language": "ar",
+        "line": "هذه محطة على اليسار.",
+        "duration": 2.4462916666666668,
+        "words": 4,
+        "native": 4
+      },
+      {
+        "language": "hi",
+        "line": "राहुल सुबह आठ बजे पहुँचा।",
+        "duration": 2.1786666666666665,
+        "words": 5,
+        "native": 5
+      },
+      {
+        "language": "hi",
+        "line": "यहाँ का मौसम सुहाना है।",
+        "duration": 1.8822083333333333,
+        "words": 5,
+        "native": 5
+      },
+      {
+        "language": "tr",
+        "line": "İstanbul kıyısında bir çocuk oynuyor.",
+        "duration": 2.757375,
+        "words": 5,
+        "native": 5
+      },
+      {
+        "language": "en",
+        "line": "A bright 🌊 day, indeed.",
+        "duration": 2.23075,
+        "words": 5,
+        "native": 5
+      },
+      {
+        "language": "en",
+        "line": "Today at 9:15, Dr. Ana Reyes paid $12.50.",
+        "duration": 4.857541666666667,
+        "words": 8,
+        "native": 8
+      },
+      {
+        "language": "en",
+        "line": "The price rose by 52% last year.",
+        "duration": 2.9084166666666667,
+        "words": 7,
+        "native": 7
+      },
+      {
+        "language": "en",
+        "line": "Read 20÷4=5, then 2³.",
+        "duration": 3.882458333333333,
+        "words": 4,
+        "native": 4
+      },
+      {
+        "language": "en",
+        "line": "400-character middle token",
+        "duration": 9.527541666666666,
+        "words": 3,
+        "native": 3
+      }
+    ],
+    "compressorLookaheadMs": 12,
+    "abortAndSwitch": {
+      "canceled": true,
+      "alternate": "espeak",
+      "ms": 164,
+      "duration": 3.8710833333333334
+    }
+  },
+  "failures": []
+}

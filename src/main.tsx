@@ -61,16 +61,19 @@ function App(){
   async function open(book:Book,at?:number,play=false,doc?:ImportedDocument){
     active.current?.abort()
     const controller=active.current=new AbortController()
+    const requestedView=new URLSearchParams(location.search).get('view')
     fail('');setOpening(book.title)
     try{
       const content=doc||await getBookDocument(book)
       const reading=await prepareAsync(content,settings.dictionary,controller.signal)
       controller.signal.throwIfAborted()
       const pref={...settings,voice:settings.voice==='elevenlabs'?preferences().voice:settings.voice}
-      if(content.media&&reading.sourceMarks){pref.channel='original';if(!book.opened)pref.view='page'}
+      if(content.media&&reading.sourceMarks){
+        pref.channel=play&&book.positionMode==='silent'?'original':book.positionMode||'original'
+        if(!book.opened)pref.view='page'
+      }
       else if(pref.channel==='original'||play)pref.channel='voice'
       if(play)pref.view='listen'
-      const requestedView=new URLSearchParams(location.search).get('view')
       if(requestedView==='page'||requestedView==='focus')pref.view=requestedView
       pref.voice=voiceForLanguage(content.language,pref.voice)
       const player=new Player(content,pref,at??(book.completed?0:book.index),undefined,reading)
@@ -86,6 +89,8 @@ function App(){
     finally{if(!controller.signal.aborted)setOpening('')}
   }
   function closeBook(){
+    active.current?.abort()
+    setOpening('')
     session?.player.pause()
     setSession(undefined)
     if(location.hash)window.history.replaceState(null,'',location.pathname)
@@ -107,7 +112,17 @@ function App(){
       const previous=list.slice().sort((a,b)=>b.opened-a.opened)[0]
       const selected=params.has('continue')?previous:list.find(b=>b.id===hash)
       const incoming=params.get('text')||params.get('url')
-      if(incoming){
+      if(location.hash.startsWith('#share/')&&/^[a-f0-9-]{36}$/.test(hash||'')&&'caches' in window){
+        window.history.replaceState(null,'',location.pathname)
+        void caches.open('collision-local-shares').then(async cache=>{
+          const uri='/app/share/'+hash
+          const record=await cache.match(uri)
+          if(record)await cache.delete(uri)
+          if(!record||Date.now()-Number(record.headers.get('X-Received'))>300000)throw Error('This shared item expired. Share it again.')
+          const {title,text}=await record.json()
+          setSource(/^https?:\/\/\S+$/.test(text)?{url:text,title}:{text,title})
+        }).catch(e=>fail(err(e)))
+      }else if(incoming){
         const title=params.get('title')||''
         setSource(/^https?:\/\/\S+$/.test(incoming)?{url:incoming,title}:{text:incoming,title})
       }else if(params.has('add'))setSource({})

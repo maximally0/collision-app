@@ -21,7 +21,9 @@ const full = process.argv.includes('--full')
 const extra = process.argv.filter(arg => arg.startsWith('--sample=')).map(arg => arg.slice(9))
 const language = process.argv.find(arg => arg.startsWith('--language='))?.slice(11)
 const libri = process.argv.includes('--librispeech')
-const asr = process.argv.includes('--asr') || extra.length > 0 || libri
+const compareTiny = process.argv.includes('--tiny')
+const offline = process.argv.includes('--offline')
+const asr = process.argv.includes('--asr') || extra.length > 0 || libri || offline
 const documents = process.argv.includes('--documents')
 const channel = process.env.COLLISION_TEST_BROWSER || (process.platform === 'win32' ? 'chrome' : 'chromium')
 const engine = { firefox, webkit }[channel] || chromium
@@ -41,19 +43,36 @@ function score(reference, hypothesis) {
   }
   return { errors: prev.at(-1), referenceWords: source.length, wer: prev.at(-1) / source.length }
 }
-if (!process.argv.includes('--reuse')) {
-  await build({
+let worker
+if (offline || !process.argv.includes('--reuse')) {
+  const bundles = await build({
     configFile: false, root, publicDir: false, worker: { format: 'es' }, logLevel: 'warn',
     build: { target: 'es2022', outDir: dist, emptyOutDir: false, chunkSizeWarningLimit: 1600,
       rolldownOptions: { input: resolve(root, html) } },
   })
+  if (offline) {
+    const shell = [bundles].flat().flatMap(bundle => bundle.output)
+      .map(item => '/' + item.fileName).filter(name => !name.endsWith('.wasm'))
+    const template = await readFile(resolve(root, 'scripts/sw-template.js'), 'utf8')
+    worker = template.replace('__BUILD__', 'ingestion-test').replace('/*__PRECACHE__*/', JSON.stringify(shell))
+  }
 }
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm' }
+let disconnected = false
+const offlineRequests = []
 const server = createServer(async (req, res) => {
   try {
     const path = new URL(req.url, 'http://127.0.0.1').pathname
-    const base = /^\/(?:ingest|ort)\//.test(path) ? assets : dist
-    const file = resolve(base, '.' + path)
+    if (disconnected) {
+      if (path !== '/favicon.ico' && path !== '/sw.js') offlineRequests.push(path)
+      return res.writeHead(503).end()
+    }
+    if (worker && path === '/sw.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(worker)
+    if (path.startsWith('/assets/') && path.endsWith('.wasm')) return res.writeHead(404).end()
+    const model = '/ingest/asr'
+    const override = compareTiny && path.startsWith(model + '/')
+    const base = override ? resolve(cache, 'pack-tiny') : /^\/(?:ingest|ort)\//.test(path) ? assets : dist
+    const file = resolve(base, '.' + (override ? path.slice(model.length) : path))
     if (!file.startsWith(base + sep)) throw new Error('invalid path')
     const { size } = await stat(file)
     res.setHeader('Content-Type', mime[extname(file)] || 'application/octet-stream')
@@ -65,7 +84,7 @@ const server = createServer(async (req, res) => {
 })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const origin = 'http://127.0.0.1:' + server.address().port
-const report = { engine: channel, browser: '', date: new Date().toISOString(), measurements: [], errors: [], external: [] }
+const report = { engine: channel, browser: '', model: compareTiny ? 'tiny' : 'base', date: new Date().toISOString(), measurements: [], errors: [], external: [] }
 let browser
 try {
   browser = await engine.launch(engine === chromium
@@ -95,7 +114,7 @@ try {
     if (url.hostname === 'articles.example') {
       intercepted.push(url.href)
       if (url.pathname === '/rss') return route.fulfill({ headers, body: rss, contentType: 'application/rss+xml' })
-      if (url.pathname === '/no-cors') return route.fulfill({ body: article, contentType: 'text/html' })
+      if (url.pathname === '/no-cors') return route.fulfill({ headers: { 'access-control-allow-origin': 'https://other.example' }, body: article, contentType: 'text/html' })
       return route.fulfill({ headers, body: article, contentType: 'text/html' })
     }
     if (url.hostname === 'media.example') {
@@ -160,7 +179,7 @@ try {
         coverBytes: imported.cover?.size || 0, mediaBytes: imported.media?.size || 0,
         marks: marks.length, firstMark: marks[0]?.start, lastMark: marks.at(-1)?.end,
         valid: marks.every((mark, i) => mark.start <= mark.end && (!i || marks[i - 1].start <= mark.start)),
-        warnings: imported.warnings, status: progress.at(-1), unwanted: /DAILY RIVER JOURNAL|Page \d+ of 240|Do not read this header|Not in the reading order/.test(body),
+        warnings: imported.warnings, status: progress.at(-1), unwanted: /DAILY RIVER JOURNAL|Page \d+ of 240|Do not read this|Not in the reading order/.test(body),
       }
     }, opts)
   }
@@ -173,6 +192,9 @@ try {
   }
   const available = name => existsSync(resolve(cache, name))
   if (!asr) {
+  await check('Publisher disallows CORS', async () => {
+    await assert.rejects(page.evaluate(() => globalThis.ingest.importURL('https://articles.example/no-cors')), /did not allow/)
+  })
   await check('Markup stays inert, CORS fetch and section order', async () => {
     const result = await page.evaluate(async () => {
       const doc = await globalThis.ingest.importURL('https://articles.example/story')
@@ -224,6 +246,17 @@ try {
   await verify('workshop.pptx', data => data.firstTitle === 'Before' && data.first.includes('Before speaker note') && data.lastTitle === 'After')
   await verify('sample.epub', data => data.firstTitle === 'In the woods' && data.first.includes('kingfisher') && data.sections === 2)
   await verify('long.pdf', data => data.sections === 12 && data.count > 60000 && data.firstTitle === 'Crossing 1')
+  await check('Cancel a running PDF import', async () => {
+    const outcome = await page.evaluate(async () => {
+      const source = document.getElementById('file').files[0]
+      const controller = new AbortController()
+      return globalThis.ingest.importFile(source, {
+        signal: controller.signal,
+        onProgress(label) { if (label.startsWith('Reading page 2 ')) controller.abort() },
+      }).then(() => 'completed', error => error.name)
+    })
+    assert.equal(outcome, 'AbortError')
+  })
   await verify('columns.pdf', data => data.first.startsWith('Left bank') && data.first.includes('Left bank observation number 2') &&
     !data.first.includes('Right bank') && data.last.includes('Right bank observation number 12'))
   await verify('scan.png', data => /quiet library/i.test(data.first))
@@ -260,7 +293,40 @@ try {
   if (available('austen.epub')) await verify('austen.epub', d => d.coverBytes && d.count > 100000 && d.sections > 50)
   if (available('melville.txt')) await verify('melville.txt', d => d.author === 'Herman Melville' && d.count > 195000 && d.sections > 130)
   }
-  if (libri) {
+  if (offline) {
+    await check('Install current service worker with isolated test shell', async () => {
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+        await navigator.serviceWorker.ready
+      })
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    })
+    const verifyOfflineFixtures = async () => {
+      await verify('scan.pdf', d => d.count === 19 && /library/i.test(d.first))
+      await verify('speech.wav', d => d.marks === d.count && d.language === 'en' && /library/i.test(d.first), { asr: true })
+    }
+    await verifyOfflineFixtures()
+    await check('Cache contains static resources only', async () => {
+      const paths = await page.evaluate(async () => {
+        const names = await caches.keys()
+        return (await Promise.all(names.map(async name => (await (await caches.open(name)).keys()).map(req => new URL(req.url).pathname)))).flat()
+      })
+      assert.ok(paths.includes('/ingest/asr/manifest.json'))
+      assert.ok(paths.some(path => path.startsWith('/ort/') && path.endsWith('.bin')))
+      assert.ok(paths.some(path => path.startsWith('/ingest/ocr/')))
+      assert.ok(paths.every(path => path === '/' + html || /^\/(?:assets|ingest|ort)\//.test(path)))
+      return { staticFiles: paths.length }
+    })
+    await check('Reload with browser offline and HTTP server unavailable', async () => {
+      disconnected = true
+      await page.context().setOffline(true)
+      await page.reload()
+      await page.waitForFunction(() => !!globalThis.ingest)
+      assert.equal(await page.evaluate(() => navigator.onLine), false)
+    })
+    await verifyOfflineFixtures()
+    assert.deepEqual(offlineRequests, [])
+  } else if (libri) {
     const chapters = JSON.parse(await readFile(resolve(cache, 'librispeech.json'), 'utf8'))
     for (const { file: name, reference, seconds, segments } of chapters) {
       assert.match(name, /^chapter-\d+\.wav$/)
@@ -298,14 +364,14 @@ try {
       }
     }
   }
-  if (!documents && !libri && !extra.length && available('apollo.mp3')) await verify('apollo.mp3', d => d.marks === d.count && d.count >= 5, { asr: true, language: 'en' })
+  if (!documents && !offline && !libri && !extra.length && available('apollo.mp3')) await verify('apollo.mp3', d => d.marks === d.count && d.count >= 5, { asr: true, language: 'en' })
   if (full && !asr && available('apollo.pdf')) await verify('apollo.pdf', d => d.count > 10000)
   assert.deepEqual(report.external, [])
 } finally {
   await browser?.close()
   server.close()
-  const scope = libri ? 'libri' : extra.length ? 'samples' : documents ? 'documents' : asr ? 'asr' : full ? 'full' : 'browser'
-  await writeFile(resolve(cache, 'report-' + channel + '-' + scope + '.json'), JSON.stringify(report, null, 2))
+  const scope = offline ? 'offline' : libri ? 'libri' : extra.length ? 'samples' : documents ? 'documents' : asr ? 'asr' : full ? 'full' : 'browser'
+  await writeFile(resolve(cache, 'report-' + channel + (compareTiny ? '-tiny-' : '-') + scope + '.json'), JSON.stringify(report, null, 2))
   console.log(report.measurements.length + ' passed, ' + report.errors.length + ' failed.')
   if (report.errors.length) process.exitCode = 1
 }

@@ -10,7 +10,7 @@ import type { RecognizedWord } from './recognition-quality'
 
 interface Recognition { chunks: RecognizedWord[]; language: string; uncertain: boolean }
 type ResponseMessage =
-  | { kind: 'progress'; file: string; bytes: number }
+  | { kind: 'progress'; bytes: number; total: number }
   | { kind: 'working' }
   | ({ kind: 'done' } & Recognition)
   | { kind: 'error'; message: string }
@@ -73,7 +73,6 @@ function clock(seconds: number) {
 }
 
 function recognize(worker: Worker, audio: AudioWindow, duration: number, options: ImportOptions) {
-  const bytes = new Map<string, number>()
   const end = audio.start + audio.samples.length / sampleRate
   const percent = duration > 0 ? Math.min(1, audio.start / duration) : 0
   return new Promise<Recognition>((resolve, reject) => {
@@ -98,9 +97,7 @@ function recognize(worker: Worker, audio: AudioWindow, duration: number, options
     }
     worker.onmessage = ({ data }: MessageEvent<ResponseMessage>) => {
       if (data.kind === 'progress') {
-        bytes.set(data.file, data.bytes)
-        const loaded = Array.from(bytes.values()).reduce((a, b) => a + b, 0)
-        progress(options, 'Preparing on-device transcription', 0.05 + 0.12 * Math.min(1, loaded / 43_596_876))
+        progress(options, 'Preparing on-device transcription', 0.05 + 0.12 * Math.min(1, data.bytes / data.total))
       } else if (data.kind === 'working') report()
       else if (data.kind === 'done') {
         stop()

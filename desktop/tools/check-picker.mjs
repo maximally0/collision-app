@@ -1,5 +1,4 @@
-import { _electron as electron } from '@playwright/test'
-import { createRequire } from 'node:module'
+import { _electron as electron } from 'playwright-core'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
@@ -7,14 +6,14 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
-const require = createRequire(import.meta.url)
 const desktop = fileURLToPath(new URL('../', import.meta.url))
 const profile = await mkdtemp(join(tmpdir(), 'collision-menu-'))
 let runtime
 let page
 try {
+  // Resolve the development Electron installation from the same locked tree
+  // as Playwright. Its normal loader waits for the controller before app.ready.
   runtime = await electron.launch({
-    executablePath: require('electron'),
     args: [join(desktop, 'test/menu-host.cjs')],
     chromiumSandbox: true,
     downloadsPath: profile,

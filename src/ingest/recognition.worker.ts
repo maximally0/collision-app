@@ -1,8 +1,9 @@
 import {
   AutomaticSpeechRecognitionPipeline, env, WhisperForConditionalGeneration, WhisperProcessor,
   Tensor, WhisperTokenizer, WhisperFeatureExtractor,
-  type ProgressInfo,
 } from '@huggingface/transformers'
+import { prepareRuntime } from '../core/runtime'
+import { loadPack } from './recognition-pack'
 import { recognizeWindow } from './recognition-quality'
 
 // Set these in a dedicated worker. A reader's speech provider can have its
@@ -11,7 +12,9 @@ env.allowRemoteModels = false
 env.allowLocalModels = true
 env.localModelPath = '/ingest/asr/'
 env.useWasmCache = false
-if (!/^https?:$/.test(self.location.protocol)) env.useBrowserCache = false
+// Collision's service worker caches same-origin tools under a versioned key.
+// A second model cache would survive app data cleanup and duplicate storage.
+env.useBrowserCache = false
 if (env.backends.onnx.wasm) {
   env.backends.onnx.wasm.wasmPaths = new URL('/ort/', self.location.href).href
   env.backends.onnx.wasm.numThreads = globalThis.crossOriginIsolated ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)) : 1
@@ -19,22 +22,14 @@ if (env.backends.onnx.wasm) {
 }
 
 async function load() {
+  if (env.backends.onnx.wasm) await prepareRuntime(env.backends.onnx.wasm, true)
   // Avoid remote model discovery. The bundled files and model class are
   // known ahead of time, including the processor and tokenizer.
-  const options = {
-    local_files_only: true,
-    progress_callback: (event: ProgressInfo) => {
-      if (event.status === 'progress') self.postMessage({ kind: 'progress', file: event.file, bytes: event.loaded })
-    },
-  }
-  async function json(name: string) {
-    const response = await fetch('/ingest/asr/whisper-tiny/' + name, { credentials: 'omit' })
-    if (!response.ok) throw new Error('Missing transcription pack. Load it online before using it offline.')
-    return response.json()
-  }
+  const pack = await loadPack((bytes, total) => self.postMessage({ kind: 'progress', bytes, total }))
+  env.fetch = pack.fetch
   const [model, vocabulary, config, extraction] = await Promise.all([
-    WhisperForConditionalGeneration.from_pretrained('whisper-tiny', { ...options, device: 'wasm', dtype: 'q8' }),
-    json('tokenizer.json'), json('tokenizer_config.json'), json('preprocessor_config.json'),
+    WhisperForConditionalGeneration.from_pretrained(pack.model, { local_files_only: true, device: 'wasm', dtype: 'q8' }),
+    pack.json('tokenizer.json'), pack.json('tokenizer_config.json'), pack.json('preprocessor_config.json'),
   ])
   const tokenizer = new WhisperTokenizer(vocabulary, config)
   const processor = new WhisperProcessor({}, { tokenizer, feature_extractor: new WhisperFeatureExtractor(extraction) }, null)

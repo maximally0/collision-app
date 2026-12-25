@@ -1,6 +1,16 @@
 import {createHash} from 'node:crypto'
-import {readdir,readFile,writeFile} from 'node:fs/promises'
+import {readdir,readFile,writeFile,unlink} from 'node:fs/promises'
 const hash=createHash('sha256')
+// Rolldown also emits fallback ORT binaries. Our workers use the verified
+// chunks from /ort/. Drop only exact, hash-checked duplicates from this build.
+for(const file of await readdir('dist/assets')){
+  const found=file.match(/^(ort-wasm-simd-threaded(?:\.asyncify)?)-[\w-]+\.wasm$/)
+  if(!found)continue
+  const index=JSON.parse(await readFile('dist/ort/'+found[1]+'.wasm.json','utf8'))
+  const duplicate='dist/assets/'+file
+  if(createHash('sha256').update(await readFile(duplicate)).digest('hex')!==index.sha256)throw Error('WASM build mismatch '+file)
+  await unlink(duplicate)
+}
 const files=(await readdir('dist',{recursive:true,withFileTypes:true})).filter(entry=>entry.isFile()).map(entry=>entry.parentPath.replaceAll('\\','/').split('dist').at(-1)+'/'+entry.name).sort()
 const shell=[],tools=[]
 for(const name of files){

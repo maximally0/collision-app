@@ -1,10 +1,10 @@
 /** Check the files inside the actual application bundle before shipping it. */
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { open, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join, normalize } from 'node:path'
 import { packagedPaths } from './packaged-paths.mjs'
+import { checkModels } from './model-checks.mjs'
 
 const require = createRequire(import.meta.url)
 const asar = require('@electron/asar')
@@ -12,7 +12,7 @@ const { getCurrentFuseWire, FuseV1Options: fuse } = require('@electron/fuses')
 const expectedArch = process.argv[3] ?? process.arch
 const { archive, executable, fuseTarget, resources } = packagedPaths(process.argv[2], process.platform, expectedArch)
 const pkg = require('../package.json')
-const { partSize, assets } = require('../../src/speech/assets.json')
+const speech = require('../../src/speech/assets.json')
 const wire = await getCurrentFuseWire(fuseTarget)
 
 // The NSIS bootstrapper can differ in architecture from the application it
@@ -57,26 +57,18 @@ const required = [
   ...mainFiles, 'web/app/index.html', 'web/manifest.webmanifest', 'web/third-party-licenses.md',
   'web/licenses/Speech.txt', 'web/speech/phonemes/espeak-ng.wasm', 'web/speech/phonemes/LICENSE.txt',
   'web/ingest/ocr/eng.traineddata.gz', 'web/ingest/pdf/pdf.worker.min.mjs',
-  'web/ingest/asr/whisper-tiny/onnx/encoder_model_quantized.onnx',
-  'web/ingest/asr/whisper-tiny/onnx/decoder_model_merged_quantized.onnx',
-  'web/ort/ort-wasm-simd-threaded.wasm', 'web/ort/ort-wasm-simd-threaded.asyncify.wasm',
+  'web/ingest/asr/manifest.json', 'web/ort/ort-wasm-simd-threaded.wasm.json',
+  'web/ort/ort-wasm-simd-threaded.asyncify.wasm.json',
 ]
 for (const path of required) {
   const entry = asar.statFile(archive, normalize(path))
   assert.ok(entry.size > 0 && !entry.unpacked && !entry.link, 'Missing bundled file ' + path)
 }
 
-// Each model is split into content-addressed chunks. Reassemble the digest in
-// order from packaged bytes, bounding memory to one chunk per iteration.
-for (const { bytes, sha, file } of Object.values(assets)) {
-  const digest = createHash('sha256')
-  for (let pos = 0, index = 0; pos < bytes; pos += partSize, index++) {
-    const part = join('web/speech', sha.slice(0, 20) + '-' + index + '.bin')
-    const data = asar.extractFile(archive, part)
-    assert.equal(data.byteLength, Math.min(bytes - pos, partSize), 'Incomplete chunk ' + part)
-    digest.update(data)
-  }
-  assert.equal(digest.digest('hex'), sha, 'Packaged model digest mismatch for ' + file)
-}
-console.log('Verified Electron fuses, licenses, application metadata and ' + Object.keys(assets).length +
-  ' speech assets from ' + archive)
+const stats = await checkModels(path => {
+  const member = join('web', path)
+  const entry = asar.statFile(archive, member)
+  assert.ok(entry.size > 0 && !entry.unpacked && !entry.link, 'Expected bundled resource ' + path)
+  return asar.extractFile(archive, member)
+}, speech)
+console.log('Verified Electron fuses, licenses, application metadata and model bytes from ' + archive, stats)

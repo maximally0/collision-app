@@ -74,9 +74,14 @@ export async function getBookDocument(book:Book):Promise<ImportedDocument>{
 }
 export async function fingerprint(doc:ImportedDocument) {
   const normalized=doc.chapters.flatMap(c=>c.paragraphs).join(' ').normalize('NFKC').replace(/\s+/gu,' ').trim()
-  const input=new TextEncoder().encode(normalized+(doc.media?'#'+doc.media.size:''))
-  const hash=await crypto.subtle.digest('SHA-256',input)
-  return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('')
+  const digest=async (input:ArrayBuffer)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',input)),n=>n.toString(16).padStart(2,'0')).join('')
+  if(!doc.media)return digest(new TextEncoder().encode(normalized).buffer)
+  // Compare every media byte, in bounded slices so a long recording need not
+  // fit in memory at once. Equal transcript text alone does not imply equal sound.
+  const chunks:string[]=[]
+  const size=4*1024*1024
+  for(let at=0;at<doc.media.size;at+=size)chunks.push(await digest(await doc.media.slice(at,at+size).arrayBuffer()))
+  return digest(new TextEncoder().encode(JSON.stringify([normalized,doc.media.size,chunks])).buffer)
 }
 export async function insertDocument(doc:ImportedDocument,words?:number){
   const id=await fingerprint(doc)

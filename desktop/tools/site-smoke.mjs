@@ -36,20 +36,24 @@ try {
   await page.locator('dialog.import-modal[open]').waitFor({ state: 'detached' })
   const assets = await page.evaluate(async () => {
     const result = await fetch('/speech/phonemes/espeak-ng.wasm')
-    const range = await fetch('/speech/phonemes/espeak-ng.wasm', { headers: { Range: 'bytes=0-3' } })
+    // Seek a fresh audio URL. Unlike media files, a dynamically compressed
+    // WASM representation may legitimately be returned in full by Nginx.
+    const range = await fetch('/narration/preview-af_msa.flac?seek=1', {
+      headers: { Range: 'bytes=0-3' }, cache: 'no-store',
+    })
     const registration = document.querySelector('link[rel="manifest"]')
     if (!registration) throw new Error('Missing web app manifest')
     const manifest = await fetch(registration.href).then(r => r.json())
     return {
       secure: isSecureContext, crossOriginIsolated, wasm: WebAssembly.validate(await result.arrayBuffer()),
-      partial: range.status === 206 && [...new Uint8Array(await range.arrayBuffer())].join(',') === '0,97,115,109',
+      audioRange: { status: range.status, header: await range.text().then(text => text.slice(0, 4)) },
       start: manifest.start_url,
     }
   })
   assert.equal(assets.secure, true)
   assert.equal(assets.crossOriginIsolated, true)
   assert.equal(assets.wasm, true)
-  assert.equal(assets.partial, true)
+  assert.deepEqual(assets.audioRange, { status: 206, header: 'fLaC' })
   assert.ok(assets.start, 'Missing start URL')
   await page.waitForFunction(() => navigator.serviceWorker?.controller?.state === 'activated', undefined, {
     timeout: 120_000, polling: 150,

@@ -27,7 +27,11 @@ module.exports = {
     if (electronPlatformName === 'linux' && arch !== require('electron-builder').Arch.x64) {
       throw new Error('The current Linux release is x64 only')
     }
-    for (const asset of ['app/index.html', 'speech/phonemes/espeak-ng.wasm', 'ingest/ocr/eng.traineddata.gz']) {
+    for (const asset of [
+      'app/index.html', 'speech/phonemes/espeak-ng.wasm', 'ingest/ocr/eng.traineddata.gz',
+      'ort/ort-wasm-simd-threaded.wasm.json', 'ort/ort-wasm-simd-threaded.asyncify.wasm.json',
+      'ingest/asr/manifest.json', 'narration/preview-af_msa.flac',
+    ]) {
       const file = path.join(__dirname, '../dist', asset)
       if (!fs.statSync(file, { throwIfNoEntry: false })?.size) throw new Error('Run npm run build first. Missing ' + asset)
     }

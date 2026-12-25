@@ -72,8 +72,26 @@ Each row represents a short unbundled phrase generated in the production browser
 
 Heart is the first large model request in this run. Subsequent voices reuse its graph. The larger neural engine can take longer than real time. Users on a constrained CPU can switch to an Instant voice or prepare the chapter before playback.
 
+## Player integration and regression checks
+
+The [playback test](../../tests/speech/playback.mjs) instantiates Collision's actual player, media element, mixer and narration code in a production Vite build. Three separate Chrome runs passed with no external requests. The controls are driven through the player API, independently of the reader UI.
+
+| Trace | Seek and pause | Live voice changes | Largest distance from requested onset when paused | Switch to Instant during neural inference |
+|---|---:|---:|---:|---:|
+| [First](measurements/speech-player.json) | 40/40 | 5/5 | 12.61 ms | 148 ms |
+| [Second](measurements/speech-player-2.json) | 40/40 | 5/5 | 11.43 ms | 164 ms |
+| [Third](measurements/speech-player-3.json) | 40/40 | 5/5 | 13.87 ms | 160 ms |
+
+The voice tests used Mia, Heart, Emma and Michael. The checks compare the requested word with the player cursor immediately after play and pause. The distance includes any audio that actually played before the pause. An earlier regression returned the preceding word when the media clock truncated a fractional microsecond. The player now allows a two-microsecond tolerance. A 120 ms pause had zero observed clock movement in all three runs. Switching to the original recording, back to speech, and back to the recording preserved the target word.
+
+The delayed-chapter test held new audio back for at least 330 ms. Session time stayed still and background audio was disabled during that wait. Both resumed at the next chapter. A jump past a pending chapter canceled the old prefetch. A local provider verified that a change of cloud voice ID invalidated the prior clip and waited for an explicit play request. No paid call was made.
+
+Each run also checked 54 display tokens using real Instant speech. All retained native event marks, including localized decimals, clock times, Hindi and Arabic text, accented names, an emoji, arithmetic and a 400-character middle token. Correct ownership alone does not establish the accuracy of every pronunciation.
+
+An offline 48 kHz audio graph measured 576 samples of lookahead through two sequential compressor stages, matching the narration chain at the time of measurement. This adds 12 ms before device latency. None of the media-clock tables include this processing time or the physical display and audio output delays.
+
 ## Verification boundaries
 
-The local voice unit tests cover native event mapping, source token ownership, non-English names, localized prices and clock times, transposition, bounded PCM, long inputs, scoped cache deletion and bundled file consistency. The ElevenLabs adapter has metadata and preflight validation tests. No paid cloud request was sent. This report does not claim a production cloud integration was exercised, universal intelligibility, hardware audio latency, or physical device testing beyond the stated host.
+The local voice unit tests cover native event mapping, source token ownership, non-English names, localized prices and clock times, transposition, bounded PCM, long inputs, scoped cache deletion, desktop asset verification and bundled file consistency. The ElevenLabs adapter has metadata, request privacy and PCM decoding tests using a locally constructed response. No paid cloud request was sent. This report does not claim a production cloud integration was exercised, universal intelligibility, hardware audio latency, or physical device testing beyond the stated host.
 
 [Reproduction instructions](../SPEECH.md) include exact commands for the browser, the held-out generator and the independent aligner.

@@ -1,4 +1,4 @@
-import { Sections, checkLength, clean, finish, shortTitle, TEXT_LIMIT } from './common'
+import { Sections, checkLines, clean, finish, shortTitle } from './common'
 import { parseCaptions, parseTranscript, timedDocument } from './captions'
 import type { ImportedDocument, Chapter } from './types'
 
@@ -75,10 +75,10 @@ export function textChapters(input: string, title: string): Chapter[] {
 }
 
 export function importText(input: string, title = ''): ImportedDocument {
-  checkLength(input.length, TEXT_LIMIT)
+  checkLines(input)
   const text = input.replace(/^\ufeff/, '').trim()
   if (!text) throw new Error('Paste a passage or transcript to begin.')
-  const sbv = /(?:^|\n)\s*(?:\d{1,3}:)?\d{1,2}:\d{2}\.\d{1,3},(?:\d{1,3}:)?\d{1,2}:\d{2}\.\d{1,3}(\s|$)/.test(text)
+  const sbv = /(?:^|\n)[\t ]*(?:\d{1,3}:)?\d{1,2}:\d{2}\.\d{1,3},(?:\d{1,3}:)?\d{1,2}:\d{2}\.\d{1,3}(\s|$)/.test(text)
   if (text.includes('-->') || sbv) {
     const cues = parseCaptions(text)
     if (cues.length) return timedDocument(cues, title, sbv ? 'SBV' : text.startsWith('WEBVTT') ? 'VTT' : 'SRT', new Blob([input], { type: 'text/plain' }))

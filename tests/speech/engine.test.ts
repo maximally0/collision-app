@@ -169,6 +169,32 @@ describe('cloud privacy and source ownership', () => {
       expect(network).not.toHaveBeenCalled()
     } finally { network.mockRestore() }
   })
+  it('keeps cloud credentials in the request header and decodes aligned 24 kHz PCM', async () => {
+    const words = ['A', 'book.']
+    const original = renderInstant(words, findVoice('instant-en'), 0, engine)
+    const bytes = Buffer.from(await original.blob.arrayBuffer())
+    const characters = Array.from(words.join(' '))
+    const second = original.marks[1].start
+    const response = Response.json({
+      audio_base64: bytes.subarray(44).toString('base64'),
+      alignment: { characters, character_start_times_seconds: characters.map((_, i) => i < 2 ? 0 : second) },
+    })
+    const network = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+    try {
+      const clip = await renderCloud(words, { voice: 'elevenlabs', cloudVoiceId: 'voice123', apiKey: 'test-key' })
+      expect(network).toHaveBeenCalledTimes(1)
+      const [url, options] = network.mock.calls[0]
+      expect(String(url)).toBe('https://api.elevenlabs.io/v1/text-to-speech/voice123/with-timestamps?output_format=pcm_24000')
+      expect(options).toMatchObject({
+        method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
+        headers: { 'xi-api-key': 'test-key' },
+      })
+      expect(JSON.parse(String(options?.body))).toEqual({ text: 'A book.', model_id: 'eleven_multilingual_v2' })
+      expect(clip.source).toBe('elevenlabs')
+      expect(clip.marks).toEqual(original.marks)
+      expect(clip.duration).toBe(original.duration)
+    } finally { network.mockRestore() }
+  })
   it('honors cancellation before any provider starts', async () => {
     const controller = new AbortController()
     controller.abort()
@@ -190,5 +216,21 @@ describe('cloud privacy and source ownership', () => {
     expect(await speechCacheUsage()).toEqual({ clips: 1, bytes: clip.blob.size })
     await clearSpeechCache()
     expect((await speechCacheUsage()).clips).toBe(0)
+  })
+  it('does not abort the other book when a deletion races a cache lookup', async () => {
+    const words = ['a', 'second', 'book']
+    const scope = await digest(new TextEncoder().encode('collision/speech/document/other-book').buffer)
+    const cacheKey = JSON.stringify(['narration-2', scope, 'instant-en', 0, '', words])
+    const key = await digest(new TextEncoder().encode(cacheKey).buffer)
+    const clip = renderInstant(words, findVoice('instant-en'), 0, engine)
+    await saveClip(key, 'instant-en', clip, scope)
+    try {
+      const input = words.map(text => ({ text, spoken: text }))
+      const removed = synthesize(input, { voice: 'instant-en', documentId: 'deleted-book' }).catch(e => e.name)
+      const kept = synthesize(input, { voice: 'instant-en', documentId: 'other-book' })
+      await clearDocumentSpeech('deleted-book')
+      expect(await removed).toBe('AbortError')
+      expect((await kept).cache).toBe('saved')
+    } finally { await clearSpeechCache() }
   })
 })

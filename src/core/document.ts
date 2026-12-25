@@ -83,7 +83,9 @@ function originalTiming(tokens:Token[], cues:Cue[]) {
   for (const cue of cues) {
     if (!Number.isFinite(cue.start)||!Number.isFinite(cue.end)||cue.end<=cue.start) continue
     const boundaries=cue.words?.length?cue.words:[cue]
-    for (const part of boundaries) {
+    for (let boundary=0;boundary<boundaries.length;boundary++) {
+      const part=boundaries[boundary]
+      if(!Number.isFinite(part.start)||!Number.isFinite(part.end)||part.start<0||part.end<part.start)continue
       if(i>=tokens.length) break
       // Captions can split contractions differently than the source text.
       const expected=key(part.text)
@@ -97,11 +99,10 @@ function originalTiming(tokens:Token[], cues:Cue[]) {
       if (seen!==expected) {
         // Recover from a split mark (e.g. "I" + "'m") without shifting the whole file.
         if(key(tokens[i].text).startsWith(expected) && expected) {
-          const j=boundaries.indexOf(part)
-          let joined=expected, k=j
+          let joined=expected, k=boundary
           while(joined.length<key(tokens[i].text).length && k+1<boundaries.length) joined+=key(boundaries[++k].text)
           if(joined!==key(tokens[i].text)) continue
-          marks.push({ start:part.start,end:boundaries[k].end,confidence:Math.min(part.confidence,.8) });i++
+          marks.push({ start:part.start,end:boundaries[k].end,confidence:Math.min(part.confidence,.8) });i++;boundary=k
           continue
         }
         if (!key(tokens[i].text) && i>0) {marks.push({...marks[i-1],confidence:0}); i++}
@@ -124,6 +125,7 @@ function originalTiming(tokens:Token[], cues:Cue[]) {
     const m=marks[j]
     m.start=Math.max(0,m.start,marks[j-1]?.start??0)
     m.end=Math.max(m.start,m.end)
+    m.confidence=Number.isFinite(m.confidence)?Math.min(1,Math.max(0,m.confidence)):0
     Object.assign(tokens[j],{audioStart:m.start,audioEnd:m.end,confidence:m.confidence})
   }
   return marks

@@ -15,8 +15,26 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
     if((key.startsWith('collision-shell-')||key.startsWith('collision-tools-'))&&key!==shell&&key!==extras)await caches.delete(key)
   }
 })()))
+// Never put shared text in host logs or browsing history. Keep the pending
+// hand-off in a one-use local record and redirect with an opaque fragment.
+async function receiveShare(req){
+  const form=await req.formData()
+  const text=String(form.get('text')||form.get('url')||'')
+  const title=String(form.get('title')||'')
+  if(!text.trim()||text.length>2000000)return Response.redirect(new URL('/app/?add',self.location.href),303)
+  const key=crypto.randomUUID()
+  const cache=await caches.open('collision-local-shares')
+  const current=Date.now()
+  for(const record of await cache.keys()){
+    const response=await cache.match(record)
+    if(!response||current-Number(response.headers.get('X-Received'))>300000)await cache.delete(record)
+  }
+  await cache.put('/app/share/'+key,new Response(JSON.stringify({text,title:title.slice(0,300)}),{headers:{'X-Received':String(current),'Content-Type':'application/json'}}))
+  return Response.redirect(new URL('/app/#share/'+key,self.location.href),303)
+}
 self.addEventListener('fetch',event=>{
   const req=event.request
+  if(req.method==='POST'&&req.url===new URL('/app/share',self.location.href).href){event.respondWith(receiveShare(req));return}
   if(req.method!=='GET'||req.headers.has('range'))return
   const url=new URL(req.url)
   if(url.origin!==location.origin)return
@@ -29,7 +47,7 @@ self.addEventListener('fetch',event=>{
     const cache=await caches.open(listed?shell:extras)
     const hit=await cache.match(path)
     if(hit)return hit
-    const response=await fetch(req)
+    const response=await fetch(path==='/app/'?path:req)
     if(response.ok&&response.status===200)try{await cache.put(path,response.clone())}catch{/* serve despite a full cache */}
     return response
   })())

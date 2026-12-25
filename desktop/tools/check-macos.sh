@@ -12,6 +12,11 @@ bundle="$mountdir/Collision.app"
 binary="$bundle/Contents/MacOS/Collision"
 expected="$arch"
 if [[ "$arch" == x64 ]]; then expected=x86_64; fi
-lipo -verify_arch "$expected" "$binary"
+actual=$(lipo -archs "$binary")
+if [[ "$actual" != "$expected" ]]; then
+  echo "Expected $expected, got $actual in mounted Collision.app" >&2
+  exit 1
+fi
+echo "Verified mounted application architecture $actual"
 codesign --verify --deep --strict --verbose=2 "$bundle"
 node desktop/tools/smoke.mjs "--executable=$binary"

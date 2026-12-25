@@ -21,8 +21,13 @@ export function importFeed(text: string, name: string, source: Blob, base?: stri
     seen.add(id)
     const resource = element(item, 'enclosure') || links.find(link => link.getAttribute('rel') === 'enclosure')
     const mediaURL = safeLink(resource?.getAttribute('url') || resource?.getAttribute('href'), base)
-    const transcript = elements(item, 'transcript').find(el => /(?:vtt|subrip|srt|text\/plain|html)/i.test(el.getAttribute('type') || 'text/plain'))
-    const transcriptURL = safeLink(transcript?.getAttribute('url'), base)
+    // Publishers often put the plain transcript first. Prefer a timed
+    // format so the selected episode can play its original recording.
+    const choices = elements(item, 'transcript').map(el => ({
+      type: el.getAttribute('type') || 'text/plain', url: safeLink(el.getAttribute('url'), base),
+    })).filter(choice => choice.url)
+    const transcriptURL = [/vtt/i, /json/i, /subrip|srt/i, /text\/plain/i, /html/i]
+      .map(format => choices.find(choice => format.test(choice.type))?.url).find(Boolean)
     const content = field(item, 'encoded') || field(item, 'content') || field(item, 'description') || field(item, 'summary')
     const paragraphs = content ? markupBlocks(content).blocks.map(b => b.text) : []
     const itemTitle = field(item, 'title') || 'Entry ' + (feed.length + 1)

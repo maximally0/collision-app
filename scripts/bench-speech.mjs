@@ -1,75 +1,22 @@
 /**
  * Runs real local inference in an isolated build of the browser speech module.
- * node scripts/bench-speech.mjs [--languages] [--stress] [--gpu] [--single-thread] [--pwa]
+ * node scripts/bench-speech.mjs [--languages] [--stress] [--gpu] [--single-thread] [--pwa] [--roundtrip]
  * Optional COLLISION_BROWSER_CHANNEL names an installed Playwright channel.
  * All results stay in the project cache. No cloud credentials are read.
  */
-import { createServer } from 'node:http'
-import { createReadStream, existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { cpus } from 'node:os'
-import { extname, resolve, sep } from 'node:path'
-import { build } from 'vite'
-import { chromium } from '@playwright/test'
+import { resolve } from 'node:path'
+import { measurements, openFixture } from '../tests/speech/fixture.mjs'
 
-const outDir = resolve('.cache/speech/browser')
-const measurements = resolve('.cache/speech/measurements')
-const sourceAssets = resolve('public')
 const flags = new Set(process.argv.slice(2))
-const singleThread = flags.has('--single-thread')
 const gpu = flags.has('--gpu')
 const withLanguages = flags.has('--languages')
 const stress = flags.has('--stress')
+const singleThread = flags.has('--single-thread')
 const pwa = flags.has('--pwa')
-await mkdir(measurements, { recursive: true })
-await build({
-  configFile: false, publicDir: false, worker: { format: 'es' }, logLevel: 'warn',
-  build: {
-    target: 'es2022', outDir,
-    rolldownOptions: { input: resolve('tests/speech/harness.html') },
-  },
-})
-// Exercise the same service worker as the application, using just the
-// production speech build and its dependencies as the install manifest.
-if (pwa) {
-  const paths = async (base, dir = '') => {
-    const files = await readdir(resolve(base, dir), { recursive: true, withFileTypes: true })
-    return files.filter(file => file.isFile()).map(file =>
-      '/' + resolve(file.parentPath, file.name).slice(base.length + 1).split(sep).join('/'))
-  }
-  const shell = [
-    ...(await paths(outDir)).filter(url => !url.endsWith('.wasm')),
-    ...await paths(sourceAssets, 'narration'),
-    ...await paths(sourceAssets, 'speech/phonemes'),
-    ...(await paths(sourceAssets, 'ort')).filter(url => !url.includes('asyncify')),
-  ]
-  const template = await readFile('scripts/sw-template.js', 'utf8')
-  await writeFile(resolve(outDir, 'sw.js'),
-    template.replace('__BUILD__', 'speech-test').replace('/*__PRECACHE__*/', JSON.stringify(shell)))
-}
-const types = {
-  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.wasm': 'application/wasm', '.json': 'application/json', '.flac': 'audio/flac',
-}
-const server = createServer((request, response) => {
-  const url = new URL(request.url, 'http://127.0.0.1')
-  const root = /^\/(ort|narration|speech)\//.test(url.pathname) ? sourceAssets : outDir
-  const file = resolve(root, '.' + url.pathname)
-  if (!file.startsWith(root + sep) || !existsSync(file) || file.endsWith(sep)) {
-    response.writeHead(404).end()
-    return
-  }
-  if (!singleThread) {
-    response.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
-    response.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
-  }
-  response.setHeader('Content-Type', types[extname(file)] || 'application/octet-stream')
-  response.setHeader('Content-Security-Policy', "default-src 'self'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval' blob:; media-src 'self' blob:")
-  createReadStream(file).on('error', () => response.destroy()).pipe(response)
-})
-await new Promise(resolveReady => server.listen(0, '127.0.0.1', resolveReady))
-const root = 'http://127.0.0.1:' + server.address().port
-const browser = await chromium.launch({ channel: process.env.COLLISION_BROWSER_CHANNEL || 'chrome', headless: true })
+const roundtrip = flags.has('--roundtrip')
+const { browser, root, server } = await openFixture('harness', { singleThread, pwa })
 try {
   const context = await browser.newContext()
   const page = await context.newPage()
@@ -91,7 +38,9 @@ try {
   })
   page.on('request', request => {
     if (/^https?:/.test(request.url()) && !request.url().startsWith(root + '/')) external.push(request.url())
-    if (/\.(wasm|mjs)$/.test(request.url())) runtimes.add(request.url().replace(root, ''))
+    const path = request.url().replace(root, '')
+    if (path.startsWith('/ort/') || /\.(wasm|mjs)$/.test(path)) runtimes.add(path)
+    if (/^\/(assets|ort)\/ort-wasm-.*\.wasm$/.test(path)) errors.push('Unexpected unsharded runtime ' + path)
   })
   await page.goto(root + '/tests/speech/harness.html')
   await page.waitForFunction(() => window.harness)
@@ -280,6 +229,19 @@ try {
     await benchmark('af_msa', 'Dr. Ana Reyes paid $12.50 for 3 books. The U.S. price rose 5% in 2024.', 'en', 'expansions')
     await benchmark('af_msa', Array(9).fill('They could see the distant hills through the open window.').join(' '), 'en', 'long')
   }
+  if (roundtrip) {
+    // Keep the same worker alive while alternating models, languages and
+    // execution providers. Distinct passages avoid accidental cache hits.
+    await benchmark('af_heart', 'At last, the station was in sight.', 'en', 'voice-full')
+    await benchmark('ef_dora', 'Sofía pagó 3,25 euros.', 'es', 'voice-price')
+    await benchmark('ff_siwis', 'François arrive à 10:30.', 'fr', 'voice-time')
+    await benchmark('hf_alpha', 'राहुल सुबह आठ बजे पहुँचा।', 'hi', 'voice-name')
+    await benchmark('af_msa', 'We returned to the garden.', 'en', 'voice-compact-cpu', { gpu: false })
+    await benchmark('af_msa', 'A single flower stood beside the gate.', 'en', 'voice-compact-return')
+    const neural = results.runs.filter(row => row.source === 'kokoro')
+    if (neural.some(row => row.words !== row.nativeMarks)) throw Error('A model switch lost a source mark')
+    if (neural.at(-1).backend !== neural[0].backend) throw Error('Could not restore the original runtime')
+  }
 
   results.lifecycle = await page.evaluate(async () => {
     const { speech } = window.harness
@@ -348,7 +310,7 @@ try {
     misses: readings.filter(row => row.observedTransitions !== row.words - 1 || !(row.p95ClockLagMs < 50))
       .map(row => row.tag || 'starter'),
   }
-  const name = pwa ? 'pwa' : gpu ? 'gpu' : singleThread ? 'single' : withLanguages ? 'languages' : stress ? 'stress' : 'isolated'
+  const name = roundtrip ? 'roundtrip' : pwa ? (gpu ? 'pwa-gpu' : 'pwa') : gpu ? 'gpu' : singleThread ? 'single' : withLanguages ? 'languages' : stress ? 'stress' : 'isolated'
   await writeFile(resolve(measurements, name + '.json'), JSON.stringify(results, null, 2))
   console.log('Browser narration functional checks passed. No external requests.')
   if (results.timingTarget.misses.length) {

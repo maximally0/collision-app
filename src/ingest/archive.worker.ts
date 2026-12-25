@@ -19,7 +19,7 @@ self.onmessage = async (event: MessageEvent<{ file: File; only?: string }>) => {
         paths.add(name)
         const wanted = only ? name === only : (
           /^(?:META-INF\/(?:container|encryption)\.xml|docProps\/core\.xml|word\/(?:document|styles)\.xml|ppt\/(?:presentation\.xml|_rels\/presentation\.xml\.rels|slides\/(?:slide\d+\.xml|_rels\/slide\d+\.xml\.rels)|notesSlides\/notesSlide\d+\.xml))$/i.test(name)
-          || /\.(?:x?html?|opf|ncx)$/i.test(name)
+          || /\.(?:x?html?|xht|opf|ncx)$/i.test(name)
           || /(?:cover|thumbnail)[^/]{0,128}\.(?:jpe?g|png|webp)$/i.test(name)
         )
         if (!wanted) return false

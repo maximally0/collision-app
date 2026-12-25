@@ -92,7 +92,7 @@ export function Importer({initial,close,submit}:{initial:SourceInput;close:()=>v
        </>)}
        {(media||directAudio||tab==='url'&&youtube)&&!files.find(isSubtitleFile)&&
           <label className="field">Subtitle file (optional)<input type="file" accept=".srt,.vtt,.sbv" onChange={e=>sidecar(e.target.files?.[0])}/></label>}
-       {auto&&<><Switch label="Transcribe on this device" checked={transcribe} onChange={permit} note={desktop?"The included speech recognition model runs on this device. Review transcripts for errors.":"Downloads about 73 MB of offline speech recognition tools on first use. Your recording stays here. Automated transcripts can contain errors."}/>
+       {auto&&<><Switch label="Transcribe on this device" checked={transcribe} onChange={permit} note={desktop?"The included speech recognition model runs on this device. Review transcripts for errors.":"Downloads about 109 MB of offline speech recognition tools on first use. Your recording stays here. Automated transcripts can contain errors."}/>
        {transcribe&&<label className="field">Spoken language<select value={language} onChange={e=>setLanguage(e.target.value)}>{Object.entries({'':'Detect automatically',en:'English',es:'Spanish',pt:'Portuguese',de:'German',fr:'French',hi:'Hindi',it:'Italian',ja:'Japanese',zh:'Chinese',ko:'Korean',ar:'Arabic'}).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}</>}
        {error&&<ErrorMessage>{error}</ErrorMessage>}
        <div className="import-end"><span className="help"><ShieldCheck/>Stored locally</span>

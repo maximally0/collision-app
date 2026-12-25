@@ -1,0 +1,158 @@
+{
+  "browser": "159.0.8154.113",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+  "config": {
+    "isolated": true,
+    "cores": 12,
+    "webgpu": true,
+    "wasm": true
+  },
+  "gpuRequested": false,
+  "runs": [
+    {
+      "tag": "instant",
+      "voice": "instant-en",
+      "language": "en",
+      "generated": "generated",
+      "source": "espeak",
+      "ms": 99,
+      "audioSeconds": 1.909,
+      "rtf": 0.052,
+      "cacheHitMs": 17,
+      "words": 6,
+      "nativeMarks": 6,
+      "peak": 0.745
+    },
+    {
+      "tag": "cold",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 2103,
+      "audioSeconds": 3.1981,
+      "rtf": 0.6576,
+      "cacheHitMs": 1,
+      "words": 12,
+      "nativeMarks": 12,
+      "peak": 0.652
+    },
+    {
+      "tag": "warm",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 375,
+      "audioSeconds": 3.0233,
+      "rtf": 0.1241,
+      "cacheHitMs": 2,
+      "words": 9,
+      "nativeMarks": 9,
+      "peak": 0.584
+    },
+    {
+      "tag": "offline",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 317,
+      "audioSeconds": 2.4466,
+      "rtf": 0.1294,
+      "cacheHitMs": 1,
+      "words": 8,
+      "nativeMarks": 8,
+      "peak": 0.694
+    },
+    {
+      "tag": "transpose",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 241,
+      "audioSeconds": 1.362,
+      "rtf": 0.1768,
+      "cacheHitMs": 1,
+      "words": 6,
+      "nativeMarks": 6,
+      "peak": 0.576
+    },
+    {
+      "tag": "expansions",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 842,
+      "audioSeconds": 7.9054,
+      "rtf": 0.1065,
+      "cacheHitMs": 1,
+      "words": 15,
+      "nativeMarks": 15,
+      "peak": 0.782
+    },
+    {
+      "tag": "long",
+      "voice": "af_msa",
+      "language": "en",
+      "generated": "generated",
+      "source": "kokoro",
+      "backend": "wasm",
+      "ms": 3004,
+      "audioSeconds": 25.4579,
+      "rtf": 0.118,
+      "cacheHitMs": 3,
+      "words": 90,
+      "nativeMarks": 90,
+      "peak": 0.639
+    }
+  ],
+  "offlineLaunch": {
+    "online": false,
+    "shellFiles": 82,
+    "saved": true
+  },
+  "previews": {
+    "count": 30,
+    "seconds": 103.09041666666667,
+    "pitchSeconds": 2.398416666666667
+  },
+  "bundled": {
+    "source": "bundled",
+    "durationErrorMs": 0.0003333333342681044,
+    "maxSeekErrorMs": 0.000666666666759852,
+    "words": 32,
+    "observedTransitions": 31,
+    "medianClockLagMs": 3.086333333333302,
+    "p95ClockLagMs": 7.661555555555329,
+    "maxClockLagMs": 11.96037037036943
+  },
+  "lifecycle": {
+    "aborted": "AbortError",
+    "exportBytes": 1151508,
+    "exportSeconds": 23.988833333333332,
+    "chapterSeconds": 45.233375,
+    "before": 9,
+    "after": 7
+  },
+  "runtimes": [
+    "/speech/phonemes/espeak-ng.wasm",
+    "/ort/ort-wasm-simd-threaded.wasm.json",
+    "/ort/ort-wasm-simd-threaded.wasm.4b884c203b0fa48d-0.bin",
+    "/ort/ort-wasm-simd-threaded.wasm.4b884c203b0fa48d-1.bin",
+    "/ort/ort-wasm-simd-threaded.mjs"
+  ],
+  "warnings": [],
+  "timingTarget": {
+    "observed": 31,
+    "expected": 31,
+    "misses": []
+  }
+}

@@ -77,10 +77,13 @@ Run these commands at the repository root with Node 24 and an installed Chrome b
     npm ci
     npm run assets
     npx vitest run tests/speech/
+    node tests/speech/playback.mjs
     node scripts/bench-speech.mjs --languages --stress
     node scripts/bench-speech.mjs --single-thread
     node scripts/bench-speech.mjs --gpu --languages
     node scripts/bench-speech.mjs --pwa --stress
+
+The playback check exercises the production player with the local voices and an audio element. The test supplies local speech when checking provider ID changes and holds one local request open to exercise buffering. It does not require a cloud account. The browser checks save public test results in `.cache/speech/measurements/`. They do not open the reader's normal browser profile.
 
 The audio regeneration and independent timing checks are optional. They require FFmpeg, the local Node ONNX runtime installed with the development environment, and Python with numpy, scipy and onnxruntime for the independent check. A first run of the Python check fetches a pinned public English recognizer into .cache/speech. No recordings are sent out.
 

@@ -1,5 +1,5 @@
 import {connect,initialBooks, type Book} from './library'
-import type { ImportedDocument } from '../ingest/types'
+import type { ImportedDocument,WordBoundary } from '../ingest/types'
 
 const MAGIC='COLLISION1'
 const enc=new TextEncoder(),dec=new TextDecoder()
@@ -61,20 +61,44 @@ export async function backup(password:string):Promise<Blob>{
   if(data.size>cap)throw Error(message)
   return encryptBuffer(await data.arrayBuffer(),password)
 }
+const strings=(value:unknown):value is string[]=>Array.isArray(value)&&value.every(s=>typeof s==='string')
+const safeLink=(input:string)=>{
+  try{const u=new URL(input);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password}catch{return false}
+}
+const validBoundary=(s:WordBoundary)=>s&&typeof s.text==='string'&&Number.isFinite(s.start)&&Number.isFinite(s.end)&&s.start>=0&&s.end>=s.start&&Number.isFinite(s.confidence)
+const validId=(s:string)=>typeof s==='string'&&(initialBooks.some(v=>v.id===s)||/^[a-f0-9]{64}$/.test(s))
 function checkItem(item:Item){
   const {book:b,doc:d}=item
-  const started=b.builtIn && initialBooks.some(v=>v.id===b.id)
+  const started=b.builtIn===true && !d && initialBooks.some(v=>v.id===b.id)
   if(!(started||(/^[a-f0-9]{64}$/.test(b.id)&&!b.builtIn&&d?.chapters?.length))||
-     typeof b.title!=='string'||typeof b.author!=='string'||!Number.isFinite(b.modified)||
-     !Array.isArray(b.annotations)||!Array.isArray(b.history)||!Array.isArray(b.tags)||!Array.isArray(b.shelves)||
-     !Number.isFinite(b.index)||!Number.isFinite(b.words)||b.words<=0)throw Error('Invalid document entry.')
+     !validId(b.id)||!strings([b.title,b.author,b.format,b.language,b.excerpt])||typeof b.builtIn!=='boolean'||
+     ![b.imported,b.opened,b.modified,b.queued].every(n=>Number.isFinite(n)&&n>=0)||
+     typeof b.favorite!=='boolean'||typeof b.completed!=='boolean'||
+     (b.positionMode!==undefined&&!['voice','original','silent'].includes(b.positionMode))||
+     !Array.isArray(b.annotations)||!Array.isArray(b.history)||!strings(b.tags)||!strings(b.shelves)||
+     !Number.isSafeInteger(b.index)||b.index<0||!Number.isSafeInteger(b.words)||b.words<=0)throw Error('Invalid document entry.')
+  b.art=started?b.id:undefined
+  if(b.annotations.some(a=>!a||!['bookmark','note','highlight'].includes(a.kind)||!strings([a.chapter,a.id,a.quote,a.note,a.color])||
+      !/^#[a-f0-9]{6}$/i.test(a.color)||!Number.isSafeInteger(a.at)||a.at<0||!Number.isSafeInteger(a.end)||a.end<=a.at||!Number.isFinite(a.created))||
+    b.history.some(a=>!a||!Number.isFinite(a.time)||!Number.isSafeInteger(a.index)||a.index<0||!['silent','voice','original'].includes(a.mode)||
+      !['page','focus','listen','split'].includes(a.view)))throw Error('Invalid reading history or annotations.')
   if(d){
-    for(const c of d.chapters)if(typeof c.title!=='string'||!Array.isArray(c.paragraphs)||c.paragraphs.some(p=>typeof p!=='string'))throw Error('Invalid chapter data.')
-    if(d.sourceURL&&!/^https?:\/\//i.test(d.sourceURL))delete d.sourceURL
+    if(!strings([d.title,d.format,d.language])||!Array.isArray(d.chapters)||d.warnings!==undefined&&!strings(d.warnings))throw Error('Invalid book metadata.')
+    for(const c of d.chapters)if(typeof c.title!=='string'||!strings(c.paragraphs))throw Error('Invalid chapter data.')
+    if(d.sourceURL&&(typeof d.sourceURL!=='string'||!safeLink(d.sourceURL)))delete d.sourceURL
+    if(d.cues!==undefined&&(!Array.isArray(d.cues)||d.cues.some(c=>!validBoundary(c)||c.words!==undefined&&(!Array.isArray(c.words)||!c.words.every(validBoundary)))))throw Error('Invalid timing data.')
+    if(d.pageStarts!==undefined&&(!Array.isArray(d.pageStarts)||d.pageStarts.some(p=>!Number.isSafeInteger(p.page)||p.page<1||!Number.isSafeInteger(p.paragraph)||p.paragraph<0)))throw Error('Invalid page positions.')
+    if(d.feed!==undefined){
+      if(!Array.isArray(d.feed))throw Error('Invalid feed data.')
+      for(const entry of d.feed){
+        if(!strings([entry.title,entry.id,entry.description])||[entry.author,entry.date].some(v=>v!==undefined&&typeof v!=='string'))throw Error('Invalid feed entry.')
+        for(const k of ['url','mediaURL','transcriptURL'] as const)if(entry[k]!==undefined&&(typeof entry[k]!=='string'||!safeLink(entry[k]!)))delete entry[k]
+      }
+    }
   }
 }
 /** Last-modified wins per item, with tombstones. Everything commits atomically. */
-export async function restore(file:Blob,password:string) {
+export async function restore(file:Blob,password:string,recoverMissing=false) {
   const raw=await decryptBuffer(file,password)
   const length=new DataView(raw).getUint32(0)
   if(length>raw.byteLength-4)throw Error('Invalid backup index.')
@@ -83,11 +107,14 @@ export async function restore(file:Blob,password:string) {
   const data=new Blob([raw]).slice(length+4)
   const part=(p?:Part)=>{
     if(!p)return
-    if(!Number.isSafeInteger(p.offset)||!Number.isSafeInteger(p.length)||p.offset<0||p.length<0||p.offset+p.length>data.size)throw Error('Invalid media index.')
+    if(typeof p.type!=='string'||p.type.length>256||!Number.isSafeInteger(p.offset)||!Number.isSafeInteger(p.length)||p.offset<0||p.length<0||p.offset+p.length>data.size)throw Error('Invalid media index.')
     return data.slice(p.offset,p.offset+p.length,p.type)
   }
+  const unique=new Set<string>()
   for(const item of header.items){
     checkItem(item)
+    if(unique.has(item.book.id))throw Error('Duplicate entry in backup.')
+    unique.add(item.book.id)
     item.book.cover=part(item.cover)
     if(item.doc){item.doc.source=part(item.source);item.doc.media=part(item.media);item.doc.cover=item.book.cover}
   }
@@ -98,7 +125,7 @@ export async function restore(file:Blob,password:string) {
   await tx.objectStore('config').put([...new Set([...shelves,...header.shelves])],'shelves')
   let imported=0,deleted=0
   for(const [id,when] of Object.entries(header.removed||{})){
-    if(!Number.isFinite(when))continue
+    if(recoverMissing||!validId(id)||!Number.isFinite(when)||when<0)continue
     const current=await books.get(id)
     if(when<=Math.max(current?.modified||0,await removed.get(id)??0))continue
     await removed.put(when,id)
@@ -106,7 +133,8 @@ export async function restore(file:Blob,password:string) {
   }
   for(const {book,doc} of header.items){
     const local=await books.get(book.id)
-    if(book.modified<=Math.max(local?.modified??-1,await removed.get(book.id)??-1))continue
+    if(recoverMissing&&!local)book.modified=Date.now()
+    else if(book.modified<=Math.max(local?.modified??-1,await removed.get(book.id)??-1))continue
     await removed.delete(book.id)
     await books.put(book)
     if(doc)await docs.put(doc,book.id)
@@ -125,7 +153,7 @@ export async function syncDav(endpoint:string,password:string,user:string,token:
   let merged={imported:0,deleted:0}
   if(response.ok){
     const etag=response.headers.get('ETag')
-    if(!etag||etag.startsWith('W/'))throw Error('The sync server must expose a strong ETag to avoid overwriting changes.')
+    if(!etag||!/^"[^"\r\n]+"$/.test(etag))throw Error('The sync server must expose a strong ETag to avoid overwriting changes.')
     if(Number(response.headers.get('Content-Length'))>cap+128)throw Error(message)
     merged=await restore(await response.blob(),password)
     headers.set('If-Match',etag)

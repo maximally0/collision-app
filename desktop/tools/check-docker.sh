@@ -18,7 +18,9 @@ curl -fsS "$base/app/" -o /dev/null
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/app")" = 308
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/absent.wasm")" = 404
 test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-7' "$base/speech/phonemes/espeak-ng.wasm")" = 206
+test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-3' "$base/narration/preview-af_msa.flac")" = 206
 test "$(curl -s -o /dev/null -w '%{content_type}' "$base/speech/phonemes/espeak-ng.wasm")" = 'application/wasm'
 test "$(curl -s -o /dev/null -w '%{content_type}' "$base/ingest/pdf/pdf.worker.min.mjs")" = 'text/javascript'
 node desktop/tools/verify.mjs docker-amd64 artifacts/docker
+node desktop/tools/check-models.mjs "$base"
 node desktop/tools/site-smoke.mjs "$base"

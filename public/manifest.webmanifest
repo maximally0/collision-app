@@ -43,8 +43,9 @@
     }
   ],
   "share_target": {
-    "action": "/app/",
-    "method": "GET",
+    "action": "/app/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
     "params": {
       "title": "title",
       "text": "text",

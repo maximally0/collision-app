@@ -10,6 +10,7 @@ export default function Preferences({settings,update,close,refresh}:{settings:Se
   const [busy,set]=useState('')
   const [message,info]=useState(''),[error,fail]=useState('')
   const [secret,unlock]=useState(''),[file,choose]=useState<File>()
+  const [recover,recoverDeleted]=useState(false)
   const [confirm,ask]=useState(false)
   const [endpoint,server]=useState(''),[user,username]=useState(''),[password,auth]=useState('')
   const [installable,setInstallable]=useState(canInstall)
@@ -34,7 +35,7 @@ export default function Preferences({settings,update,close,refresh}:{settings:Se
       <p className="help">Your library is stored locally in this app. Clearing site data or uninstalling can remove it. Export a backup before switching devices.</p>
       {!desktop&&!installed()&&(installable?<button className="btn solid" onClick={()=>void work('Waiting for installation…',async()=>{const yes=await install();setInstallable(false);return yes?'Installation accepted.':'Use the install option in your browser menu to try again.'})}><Download/>Install Collision</button>:<p className="help">To install, use the install command in your browser menu. On iPhone or iPad, open Safari’s Share menu and choose Add to Home Screen.</p>)}
       {!desktop&&<button className="btn line" onClick={()=>void work('Preparing offline tools…',()=>keepOffline(set))}><HardDriveDownload/>Download offline tools</button>}
-      <p className="help">{desktop?'Desktop includes the models and processing tools.':'Optional offline tools include PDF rendering, OCR and transcription, about 100 MB. Download a voice from the reader for offline neural speech.'}</p>
+      <p className="help">{desktop?'Desktop includes the models and processing tools.':'Optional offline tools include PDF rendering, OCR and transcription, about 135 MB. Download a voice from the reader for offline neural speech.'}</p>
       <button className="btn line" onClick={()=>void work('Restoring books…',async()=>{await restoreSamples();await refresh();return 'The five included books are in your library.'})}><RotateCcw/>Restore starter books</button>
       <hr className="divider"/>
       <h3>Privacy and data</h3>
@@ -44,6 +45,7 @@ export default function Preferences({settings,update,close,refresh}:{settings:Se
       <div className="flex"><button className="btn line" onClick={()=>ask(false)}>Cancel</button><button className="btn danger" onClick={()=>void work('Erasing library…',async()=>{
         const speech=await import('../speech')
         await speech.clearSpeechCache();await speech.removeAllVoices()
+        if('caches' in window)await caches.delete('collision-local-shares')
         await eraseLibrary();update({...defaults});await refresh();ask(false)
         return 'Local library and settings erased.'
       })}>Erase everything listed</button></div></div>}
@@ -63,9 +65,10 @@ export default function Preferences({settings,update,close,refresh}:{settings:Se
         <hr className="divider"/>
         <label className="field">Restore a backup<input type="file" accept=".collision" onChange={e=>choose(e.target.files?.[0])}/></label>
       </>}
-      <p className="help">The latest change to each book wins, including deletions. Make a separate backup before merging. Snapshots are limited to 220 MB.</p>
+      {tab==='Backup'&&file&&<Switch label="Recover deleted books" checked={recover} onChange={recoverDeleted} note="Bring back missing books from this file and ignore its deletions. Existing books keep their newest changes."/>}
+      <p className="help">{tab==='Sync'||!recover?'The latest change to each book wins, including deletions. ':''}Make a separate backup before merging. Snapshots are limited to 220 MB.</p>
       {tab==='Backup'?<button className="btn line" disabled={!file||secret.length<10} onClick={()=>void work('Restoring encrypted backup…',async()=>{
-        const {imported,deleted}=await (await import('../storage/vault')).restore(file!,secret);await refresh();choose(undefined)
+        const {imported,deleted}=await (await import('../storage/vault')).restore(file!,secret,recover);await refresh();choose(undefined);recoverDeleted(false)
         return 'Merged '+imported+' books and applied '+deleted+' deletions.'
       })}><Upload/>Merge into library</button>:<button className="btn solid" disabled={secret.length<10||!endpoint.trim()} onClick={()=>void work('Synchronizing library…',async()=>{
         try{const {imported,deleted}=await (await import('../storage/vault')).syncDav(endpoint,secret,user,password);return 'Sync complete. Received '+imported+' updates and '+deleted+' deletions.'}

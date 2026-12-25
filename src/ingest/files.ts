@@ -11,14 +11,14 @@ const images = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif']
 const captions = ['srt', 'vtt', 'sbv']
 const recordings = ['wav', 'wave', 'mp3', 'm4a', 'm4b', 'flac', 'ogg', 'oga', 'opus', 'aac', 'mp4', 'webm', 'mov', 'm4v', 'mkv']
 
-export const ACCEPT = [...documents, ...textFormats, ...images, ...captions, ...recordings].map(ext => '.' + ext).join(',')
+export const ACCEPT = [...documents, ...textFormats, ...images, ...captions, 'transcript.json', ...recordings].map(ext => '.' + ext).join(',')
 
 function extension(file: File) {
   return /\.([a-z\d]{1,12})$/i.exec(file.name)?.[1]?.toLowerCase() || ''
 }
 
 export function isSubtitleFile(file: File) {
-  return captions.includes(extension(file)) || /^(?:text\/vtt|application\/x-subrip)$/.test(file.type)
+  return captions.includes(extension(file)) || /\.transcript\.json$/i.test(file.name) || /^(?:text\/vtt|application\/x-subrip)$/.test(file.type)
 }
 
 export function isMediaFile(file: File) {
@@ -57,6 +57,10 @@ export async function importFile(file: File, options: ImportOptions = {}): Promi
     result = await importImage(file, options)
   } else if (isMediaFile(file)) {
     checkLength(file.size, MEDIA_LIMIT)
+    if (/mpegurl|x-scpls|dash\+xml/i.test(file.type) ||
+        /^(?:ï»¿)?\s*(?:#EXTM3U|\[playlist\]|<\?xml|<(?:mpd|asx|smil|html)\b)/i.test(raw)) {
+      throw new Error('Playlists can contain remote streams. Choose a local audio or video file instead.')
+    }
     const { importMedia } = await import('./media')
     result = await importMedia(file, options)
   } else {

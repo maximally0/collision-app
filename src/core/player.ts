@@ -19,6 +19,9 @@ export function validMarks(marks:Mark[],length:number,duration:number) {
     Number.isFinite(m.start)&&Number.isFinite(m.end)&&m.start>=0&&m.start<=duration+.05&&
     m.end>=m.start &&m.end<=duration+.25&&(!i||m.start>=marks[i-1].start))
 }
+// Media time is rounded to whole microseconds by some browsers. A boundary
+// sought to n / sampleRate can otherwise resolve to the word just before it.
+export function audibleIndex(marks:readonly Mark[],time:number){return atTime(marks,time+0.000002)}
 const failMessage=(e:unknown)=>e instanceof Error?e.message:'Playback failed. Try another voice or use silent reading.'
 export function adjustForDocument(prefs:Settings,doc:ImportedDocument,reading:Reading) {
   const s={...prefs}
@@ -48,6 +51,7 @@ export class Player {
   private pending=new Map<number,Promise<Narration>>()
   private cancellation=new AbortController()
   private frame=0
+  private fadeWait?:number
   private activeSince:number|null=null
   private sessionTime=0
   private pausedSilent=0
@@ -100,7 +104,15 @@ export class Player {
   getSnapshot=()=>this.state
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return ()=>{this.listeners.delete(fn)}}
   observeMarks(fn:typeof this.onMark){this.onMark=fn}
-  authorize(options:Credentials){this.credentials={...options}}
+  authorize(options:Credentials){
+    const changed=this.credentials.cloudVoiceId!==options.cloudVoiceId||this.credentials.apiKey!==options.apiKey
+    this.credentials={...options}
+    if(changed&&this.settings.voice==='elevenlabs'&&this.settings.channel==='voice'){
+      // A new key or voice requires another explicit play. Never start a paid request on connect.
+      this.pause()
+      this.invalidate()
+    }
+  }
   get speechOptions():SpeechOptions{
     return {documentId:this.documentId,voice:this.settings.voice,pitch:this.settings.pitch,gpu:this.settings.gpu,...this.credentials}
   }
@@ -124,7 +136,15 @@ export class Player {
       this.patch({status:'Session complete. Press play to start a new session.'})
     },Math.max(1,left*1000))
   }
+  private fadeIfBuffering(){
+    clearTimeout(this.fadeWait)
+    // Do not pump the background bed at the seam of two ready passages.
+    this.fadeWait=window.setTimeout(()=>{
+      if(this.state.phase==='loading')this.sound.update(this.settings,false,false)
+    },70)
+  }
   private begin(){
+    clearTimeout(this.fadeWait)
     if(!this.wantsPlay||this.destroyed)return
     if(this.activeSince===null)this.activeSince=performance.now()
     this.stopReason=''
@@ -155,7 +175,7 @@ export class Player {
     const clip=this.loaded
     if(!clip||this.media.seeking||this.media.readyState<2)return
     const time=this.media.currentTime
-    const local=atTime(clip.marks,time)
+    const local=audibleIndex(clip.marks,time)
     const index=clip.offset+local
     if(index!==this.state.index){
       this.patch({index})
@@ -257,6 +277,7 @@ export class Player {
     if(next>=this.count){this.finish();return}
     this.stopCounting();this.resumeExact=false
     this.patch({index:next,phase:'loading',status:'Preparing next passage…'})
+    this.fadeIfBuffering()
     const turn=++this.generation
     void this.playMedia(turn).catch(err=>this.failed(err,turn))
   }
@@ -287,6 +308,7 @@ export class Player {
       this.pausedSilent=Math.min(this.timing.duration,this.pausedSilent+(performance.now()-this.silentAnchor)/1000)
     }else if(!this.silent&&this.state.phase==='playing')this.sync()
     const wasLoading=this.state.phase==='loading'
+    clearTimeout(this.fadeWait)
     this.wantsPlay=false;this.generation++
     this.stopCounting()
     cancelAnimationFrame(this.frame)
@@ -309,7 +331,10 @@ export class Player {
     const index=clamp(Math.floor(where),0,this.count-1)
     const same=this.loaded && index>=this.loaded.offset && index<this.loaded.offset+this.loaded.marks.length
     this.generation++
-    if(this.state.phase==='loading'&&!same)this.resetPending()
+    if(!same&&this.settings.channel==='voice'&&this.pending.size){
+      const destination=atTime(this.reading.chunks,index)
+      if(!this.pending.has(destination))this.resetPending()
+    }
     this.stopCounting()
     this.wantsPlay=false;this.resumeExact=false
     this.media.pause()
@@ -319,7 +344,10 @@ export class Player {
     this.pausedSilent=this.timing.forWord(index).start
     this.stopReason=''
     this.patch({index,phase:'paused',error:'',status:''})
-    if(play)this.play()
+    if(play){
+      this.play()
+      if(this.state.phase==='loading')this.fadeIfBuffering()
+    }
     else{this.sound.update(this.settings,false,false);this.sessionState('paused')}
   }
   sentence=(by:number)=>{
@@ -348,7 +376,8 @@ export class Player {
     if(this.loaded)this.media.playbackRate=next.rate
     if(next.minutes!==old.minutes){this.sessionTime=0;if(this.activeSince!==null)this.activeSince=performance.now();this.scheduleStop()}
     if(this.wantsPlay && (next.beats||next.ambient!=='Off'))this.sound.unlock()
-    this.sound.update(next,this.wantsPlay,this.wantsPlay&&!this.silent)
+    const audible=this.wantsPlay&&this.state.phase==='playing'
+    this.sound.update(next,audible,audible&&!this.silent)
     this.patch({error:''})
     if(reset&&wasPlaying)this.play()
   }
@@ -364,7 +393,7 @@ export class Player {
         seekbackward:()=>this.sentence(-1),seekforward:()=>this.sentence(1),
         previoustrack:()=>this.chapter(this.current.chapter-1),nexttrack:()=>this.chapter(this.current.chapter+1),
         seekto:event=>{
-          if(this.loaded&&event.seekTime!==undefined)this.seek(this.loaded.offset+atTime(this.loaded.marks,event.seekTime))
+          if(this.loaded&&event.seekTime!==undefined)this.seek(this.loaded.offset+audibleIndex(this.loaded.marks,event.seekTime))
         }
       }
       for(const [name,fn] of Object.entries(actions)){

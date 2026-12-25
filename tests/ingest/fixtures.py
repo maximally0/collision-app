@@ -21,6 +21,7 @@ doc.add_heading('Tide pools', 1)
 paragraph = doc.add_paragraph('We watched the inter')
 paragraph.add_run('tidal').bold = True
 paragraph.add_run(' pools change.')
+paragraph.add_run(' Do not read this hidden annotation.').font.hidden = True
 doc.add_heading('The return', 1)
 doc.add_paragraph('By noon the water had returned.')
 doc.sections[0].header.paragraphs[0].text = 'Do not read this header'

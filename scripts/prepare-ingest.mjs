@@ -1,5 +1,6 @@
 /** Copy browser worker dependencies from the locked npm tree. No CDN fallback. */
-import { cp, mkdir, readdir, stat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { cp, mkdir, readdir, stat, readFile, writeFile, unlink } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -33,10 +34,21 @@ await stage('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', 'ingest/
 // The WebGPU entry point uses asyncify with ORT 1.31. Older WebKit and the
 // CPU-only runtime can also use the standard SIMD build.
 for (const prefix of ['ort-wasm-simd-threaded', 'ort-wasm-simd-threaded.asyncify']) {
-  for (const ext of ['mjs', 'wasm']) {
-    const filename = prefix + '.' + ext
-    await stage('onnxruntime-web/dist/' + filename, 'ort/' + filename)
+  await stage('onnxruntime-web/dist/'+prefix+'.mjs','ort/'+prefix+'.mjs')
+  const filename=prefix+'.wasm'
+  const wasm=await readFile(join(modules,'onnxruntime-web/dist',filename))
+  const sha256=createHash('sha256').update(wasm).digest('hex')
+  const parts=[]
+  const size=8*1024*1024
+  for(let offset=0;offset<wasm.length;offset+=size){
+    const part=filename+'.'+sha256.slice(0,16)+'-'+parts.length+'.bin'
+    await writeFile(join(output,'ort',part),wasm.subarray(offset,offset+size))
+    parts.push(part)
   }
+  await writeFile(join(output,'ort',filename+'.json'),JSON.stringify({size:wasm.length,sha256,parts}))
+  const prior=join(output,'ort',filename)
+  const old=await readFile(prior).catch(e=>{if(e.code!=='ENOENT')throw e})
+  if(old&&old.equals(wasm))await unlink(prior)
 }
 
 for (const [pkg, target] of [

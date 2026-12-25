@@ -42,6 +42,7 @@ When using Compose, `docker compose down` stops the service. To update, first ex
 - The runtime uses the unprivileged `nginx` user on port 8080. The [Compose configuration](../compose.yaml) binds loopback only, drops Linux capabilities and places temporary files on a small memory-backed filesystem. No writable volume is required.
 - [Nginx](../docker/nginx.conf) disables access logging and serves app assets with explicit WASM, JavaScript, font and manifest MIME types. Fingerprinted resources have long cache lifetimes. Other files revalidate. Unknown routes return 404, including missing workers or models.
 - A health check requests `/app/` inside the container. Verify externally with `curl -fsSI http://localhost:8080/app/`. Use `docker compose logs collision` for startup problems. A healthy HTTP response alone does not exercise audio, model inference or a full reading session.
+- To verify the complete model pack, run `node desktop/tools/check-models.mjs http://127.0.0.1:8080` from a checkout matching the running release. It downloads the speech, recognition and runtime parts from the given host and checks their size and SHA-256 digests. This transfers around 256 MB for version 1.0.0. The test accepts an HTTPS deployment URL too.
 - The service does not proxy URLs or bypass access controls. Remote imports still require browser-permitted access. Optional online integrations communicate from the user's browser to the chosen endpoint. Do not put private credentials in the image.
 
 ## Serving other devices

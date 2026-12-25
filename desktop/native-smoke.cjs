@@ -22,6 +22,16 @@ async function checkRenderer() {
   const clip = await decoder.decodeAudioData(await voice.arrayBuffer())
   const slice = await fetch(speech, { headers: { Range: 'bytes=0-3' } })
   const prefix = [...new Uint8Array(await slice.arrayBuffer())].join(',')
+  // Exercise the installed assets through the private origin in addition to
+  // the exhaustive build-time digest verification of all packaged parts.
+  const runtime = await (await fetch('/ort/ort-wasm-simd-threaded.wasm.json')).json()
+  const runtimePart = await fetch('/ort/' + runtime.parts[0], { headers: { Range: 'bytes=0-3' } })
+  const runtimePrefix = [...new Uint8Array(await runtimePart.arrayBuffer())].join(',')
+  const asr = await (await fetch('/ingest/asr/manifest.json')).json()
+  const modelPart = asr.files['onnx/encoder_model_quantized.onnx'].parts[0]
+  const fragment = await (await fetch('/ingest/asr/' + modelPart)).arrayBuffer()
+  const digest = await crypto.subtle.digest('SHA-256', fragment)
+  const shardHash = [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, '0')).join('')
   const denied = await fetch('/__collision_missing_asset__')
   const marker = 'collision-release-test'
   localStorage.setItem(marker, 'ok')
@@ -62,6 +72,8 @@ async function checkRenderer() {
     narration: voice.headers.get('content-type') === 'audio/flac' && clip.duration > 1 &&
       clip.getChannelData(0).some(sample => Math.abs(sample) > 0.01),
     wasm: wasm.ok && wasm.headers.get('content-type') === 'application/wasm' && WebAssembly.validate(bytes),
+    runtime: runtimePart.status === 206 && runtimePrefix === '0,97,115,109',
+    model: modelPart === shardHash + '-0.bin',
     range: slice.status === 206 && prefix === '0,97,115,109',
     streamed: ocr.length > 2 * 1024 * 1024 && ocr[0] === 31 && ocr[1] === 139,
     missing: denied.status === 404,

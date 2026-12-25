@@ -1,7 +1,8 @@
-import { clean, TEXT_LIMIT, checkLength, finish, shortTitle } from './common'
+import { clean, checkLines, finish, shortTitle } from './common'
 import type { Cue, ImportedDocument, WordBoundary } from './types'
 
 const LIMIT = 80_000
+const MAX_WORDS = 500_000
 const MAX_TIME = 7 * 24 * 60 * 60
 const stamp = /^(?:(\d{1,3}):)?(\d{1,2}):([0-5]\d)(?:[,.](\d{1,3}))?$/
 const timingLine = /^([\d:.,]{4,18})\s*-->\s*([\d:.,]{4,18})(?:\s|$)/
@@ -40,6 +41,7 @@ export function stripCaptionTags(text: string): string {
  */
 export function interpolateWords(text: string, start: number, end: number, confidence = 0.35): WordBoundary[] {
   if (!(end > start && start >= 0)) return []
+  checkCue(text)
   const parts = clean(text).split(' ').filter(Boolean)
   const weights = parts.map((value) =>
     Math.min(16, Math.max(2, value.length)) + (/[,.;:!?…]$/u.test(value) ? 2 : 0))
@@ -53,7 +55,12 @@ export function interpolateWords(text: string, start: number, end: number, confi
   })
 }
 
+function checkCue(text: string) {
+  if (text.length > 32_768) throw new Error('A caption is unusually long. Split the transcript into shorter cues.')
+}
+
 function cueFromMarkup(raw: string, start: number, end: number): Cue | undefined {
+  checkCue(raw)
   const fragments = raw.split(inlineStamp)
   const words: WordBoundary[] = []
   let at = start
@@ -119,10 +126,51 @@ function removeRollingRepeats(cues: Cue[]): Cue[] {
   return result
 }
 
+/** The Podcast Namespace permits word, phrase or line-level JSON segments.
+ * Keep speaker identities as metadata, outside the timed word sequence. */
+function podcastSegments(input: string): Cue[] {
+  let data: unknown
+  try { data = JSON.parse(input) } catch { throw new Error('The podcast transcript contains invalid JSON.') }
+  const segments: unknown = (data as { segments?: unknown })?.segments
+  if (!Array.isArray(segments)) throw new Error('Expected a podcast transcript with a segments array.')
+  if (segments.length > LIMIT) throw new Error('This transcript has too many cues. Split it at a chapter boundary.')
+  const entries = []
+  for (const segment of segments) {
+    if (typeof segment?.body !== 'string') continue
+    const start = segment.startTime
+    if (!Number.isFinite(start) || start < 0 || start >= MAX_TIME) continue
+    checkCue(segment.body)
+    const text = stripCaptionTags(segment.body)
+    if (!text) continue
+    const end = segment.endTime
+    if (end != null && !(Number.isFinite(end) && end > start && end <= MAX_TIME)) continue
+    const speaker = typeof segment.speaker === 'string' ? shortTitle(segment.speaker, 100) : undefined
+    entries.push({ start, end, text, speaker })
+  }
+  if (!entries.length) throw new Error('No timed segments in this podcast transcript. Choose another subtitle file.')
+  entries.sort((a, b) => a.start - b.start)
+  let count = 0
+  const cues: Cue[] = []
+  for (const [i, entry] of entries.entries()) {
+    const { start, text, speaker } = entry
+    const end = entry.end ?? entries[i + 1]?.start ?? Math.min(MAX_TIME, start + Math.max(1, Math.min(12, text.split(' ').length / 2.75)))
+    if (!(end > start)) continue
+    const timing = entry.end == null ? 'transcript' : text.includes(' ') ? 'caption' : 'word'
+    const confidence = timing === 'word' ? 1 : timing === 'caption' ? 0.35 : 0.25
+    const words = interpolateWords(text, start, end, confidence)
+    count += words.length
+    if (count > MAX_WORDS) throw new Error('This transcript has too many words. Split it at a chapter boundary.')
+    cues.push({ text, start, end, timing, words, confidence, speaker })
+  }
+  return cues
+}
+
 export function parseCaptions(input: string): Cue[] {
-  checkLength(input.length, TEXT_LIMIT)
+  checkLines(input)
+  if (input.trimStart().startsWith('{') && input.includes('"segments"')) return podcastSegments(input.trimStart())
   const lines = input.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').split('\n')
   const cues: Cue[] = []
+  let words = 0
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.trim()
     if (/^(?:NOTE|STYLE|REGION)(?:\s|$)/.test(line)) {
@@ -142,15 +190,18 @@ export function parseCaptions(input: string): Cue[] {
     }
     if (!(end > start && start >= 0)) continue
     const cue = cueFromMarkup(body.join(' '), start, end)
-    if (cue) cues.push(cue)
-    if (cues.length > LIMIT) throw new Error('This transcript has too many cues. Split it at a chapter boundary.')
+    if (cue) {
+      cues.push(cue)
+      words += cue.words?.length || 0
+    }
+    if (cues.length > LIMIT || words > MAX_WORDS) throw new Error('This transcript has too many cues or words. Split it at a chapter boundary.')
   }
   return removeRollingRepeats(cues.sort((a, b) => a.start - b.start))
 }
 
 /** Accept an authorized, copied transcript with timestamps on separate lines or inline. */
 export function parseTranscript(input: string): Cue[] {
-  checkLength(input.length, TEXT_LIMIT)
+  checkLines(input)
   const entries: { start: number; lines: string[] }[] = []
   for (const line of input.split(/\r?\n|\r/)) {
     const value = line.trim()
@@ -170,12 +221,19 @@ export function parseTranscript(input: string): Cue[] {
   }
   if (entries.length < 2) return []
   const cues: Cue[] = []
+  let words = 0
   for (let i = 0; i < entries.length; i++) {
     const { start, lines } = entries[i]!
     const text = stripCaptionTags(lines.join(' '))
     if (!text) continue
+    checkCue(text)
     const end = entries[i + 1]?.start ?? Math.min(MAX_TIME, start + Math.max(1, Math.min(12, text.split(' ').length / 2.75)))
-    if (end > start) cues.push({ text, start, end, confidence: 0.55, timing: 'transcript', words: interpolateWords(text, start, end, 0.25) })
+    if (end > start) {
+      const estimated = interpolateWords(text, start, end, 0.25)
+      words += estimated.length
+      if (words > MAX_WORDS) throw new Error('This transcript has too many words. Split it at a chapter boundary.')
+      cues.push({ text, start, end, confidence: 0.55, timing: 'transcript', words: estimated })
+    }
   }
   return cues
 }
@@ -187,13 +245,16 @@ export function timedDocument(cues: Cue[], title: string, format: string, source
   const paragraphs: string[] = []
   let paragraph = ''
   let previousEnd = 0
+  let speaker: string | undefined
   for (const cue of cues) {
-    if (paragraph && (cue.start - previousEnd >= 2.2 || paragraph.length >= 480 || (paragraph.length > 180 && /[.!?。！？]["’”)]?$/u.test(paragraph)))) {
+    if (paragraph && ((cue.speaker && speaker !== cue.speaker) || cue.start - previousEnd >= 2.2 ||
+        paragraph.length >= 480 || (paragraph.length > 180 && /[.!?。！？]["’”)]?$/u.test(paragraph)))) {
       paragraphs.push(paragraph)
       paragraph = ''
     }
     paragraph += (paragraph ? ' ' : '') + cue.text
     previousEnd = cue.end
+    speaker = cue.speaker || speaker
   }
   if (paragraph) paragraphs.push(paragraph)
   const warnings: string[] = []

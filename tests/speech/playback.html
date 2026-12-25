@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>Collision playback regression tests</title></head>
+  <body>
+    <button>Enable playback</button>
+    <script type="module">
+      import { sample } from '../../src/content/sample'
+      import { prepare } from '../../src/core/document'
+      import { Player } from '../../src/core/player'
+      import { defaults } from '../../src/core/preferences'
+      import { Soundstage } from '../../src/audio/mix'
+      const speech = await import('../../src/speech/index')
+      window.playback = { speech, sample, prepare, defaults, Player, Soundstage }
+    </script>
+  </body>
+</html>

@@ -1,5 +1,6 @@
 import { createEspeak, type Espeak } from '@spelling-creator/spellophone/browser'
 import type { InferenceSession } from 'onnxruntime-web'
+import { prepareRuntime } from '../core/runtime'
 import { speechAsset } from './downloads'
 import { renderInstant, renderKokoro, type KokoroContext } from './render'
 import { dictionaryId, findVoice, voiceModel } from './voices'
@@ -39,6 +40,8 @@ async function loadModel(id: string, gpu: boolean, status: Progress, signal: Abo
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1
   ort.env.logLevel = 'error'
   status(gpu ? 'Starting GPU narration' : 'Starting local narration')
+  await prepareRuntime(ort.env.wasm, gpu, signal)
+  signal.throwIfAborted()
   const session = await ort.InferenceSession.create(new Uint8Array(buffer), {
     executionProviders: gpu ? ['webgpu', 'wasm'] : ['wasm'],
     graphOptimizationLevel: 'all',

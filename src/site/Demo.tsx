@@ -9,7 +9,7 @@ import {type Token} from '../core/document'
 import '../ui/reader.css'
 
 const first=sample.chapters[0]
-const demo={...sample,chapters:[{...first,paragraphs:first.paragraphs.slice(0,4)}]}
+const demo={...sample,chapters:[{...first,paragraphs:first.paragraphs.slice(0,3)}]}
 export default function Demo(){
   const [player]=useState(()=>new Player(demo,{...defaults,view:'focus',ambient:'Off',wpm:350,ambienceGain:.44,beatGain:.18}))
   const session=useSyncExternalStore(player.subscribe,player.getSnapshot)
